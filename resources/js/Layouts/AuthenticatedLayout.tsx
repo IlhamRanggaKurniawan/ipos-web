@@ -34,7 +34,7 @@ export default function Authenticated({
                                 >
                                     Dashboard
                                 </NavLink>
-                                <NavLink href={route('master.crud.index', 'categories')} active={route().current('master.*')}>
+                                <NavLink href={route('master.items.index')} active={route().current('master.*')}>
                                     Master Data
                                 </NavLink>
                             </div>

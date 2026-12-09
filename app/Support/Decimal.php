@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Support;
+
+final class Decimal
+{
+    public static function mul(string|int $a, string|int $b, int $scale): string
+    {
+        return self::round(bcmul((string) $a, (string) $b, $scale + 6), $scale);
+    }
+
+    public static function round(string $value, int $scale): string
+    {
+        $half = '0.'.str_repeat('0', $scale).'5';
+
+        return str_starts_with($value, '-') ? bcsub($value, $half, $scale) : bcadd($value, $half, $scale);
+    }
+
+    public static function cmp(string|int $a, string|int $b, int $scale = 4): int
+    {
+        return bccomp((string) $a, (string) $b, $scale);
+    }
+}

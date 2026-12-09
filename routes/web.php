@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Master\Http\Controllers\MasterEntityController;
+use App\Domain\Master\Http\Controllers\ItemController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -33,6 +34,17 @@ Route::middleware('auth')->prefix('master')->name('master.')
         Route::post('{entity}', [MasterEntityController::class, 'store'])->name('crud.store');
         Route::put('{entity}/{id}', [MasterEntityController::class, 'update'])->whereNumber('id')->name('crud.update');
         Route::delete('{entity}/{id}', [MasterEntityController::class, 'destroy'])->whereNumber('id')->name('crud.destroy');
-    });
+});
+
+
+Route::middleware('auth')->prefix('master')->name('master.')->group(function () {
+    Route::get('items', [ItemController::class, 'index'])->name('items.index');
+    Route::get('items/lookup', [ItemController::class, 'lookup'])->name('items.lookup');
+    Route::get('items/create', [ItemController::class, 'create'])->name('items.create');
+    Route::post('items', [ItemController::class, 'store'])->name('items.store');
+    Route::get('items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->name('items.edit');
+    Route::put('items/{id}', [ItemController::class, 'update'])->whereNumber('id')->name('items.update');
+    Route::delete('items/{id}', [ItemController::class, 'destroy'])->whereNumber('id')->name('items.destroy');
+});
 
 require __DIR__.'/auth.php';

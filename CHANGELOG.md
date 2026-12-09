@@ -37,3 +37,34 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: register/login/throttle/ganti sandi awal, isolasi dua perusahaan, CRUD master, audit_logs.
+
+## [002] 2026-12-09 - Master Data: Item, multi satuan, 4 mode harga, rakitan
+
+### Perubahan
+- CRUD Item dengan satuan konversi (BR-01), mode harga single/unit/qty_tier/level (BR-02), tipe item dan komponen rakitan (BR-04), diskon bertingkat disc1-3 (disimpan dan divalidasi).
+- Action ConvertToBaseQty (qty_base = qty x conversion), ResolveSellPrice (pemilihan harga per mode, fallback level 1), SaveItem (validasi domain + simpan satuan/tangga/level/komponen dalam satu transaksi), DeleteItem.
+- Guard isInUse untuk Jenis, Merek, Satuan, dan Item (komponen rakitan).
+- Tab Master Data memuat Barang & Jasa; MasterTabs dipakai bersama.
+- Decimal helper berbasis bcmath (pembulatan setengah ke atas).
+
+### Berkas
+- Ditambah: app/Support/Decimal.php, app/Domain/Master/Models/{Item,ItemUnit,ItemPriceTier,ItemLevelPrice,ItemAssemblyComponent}.php, app/Domain/Master/Actions/{SaveItem,DeleteItem,ConvertToBaseQty,ResolveSellPrice}.php, app/Domain/Master/Http/Requests/ItemRequest.php, app/Domain/Master/Http/Controllers/ItemController.php, resources/js/Components/MasterTabs.tsx, resources/js/Pages/Master/Items/{Index,Form}.tsx, database/migrations/2026_12_09_110004_create_items_tables.php
+- Diubah: app/Domain/Master/MasterEntities.php (tabs), app/Domain/Master/Models/{ItemCategory,Brand,Unit}.php (isInUse), routes/web.php, resources/js/Pages/Master/Crud/Index.tsx, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_09_110004_create_items_tables (rollback: ya)
+- Tabel baru: items, item_units, item_price_tiers, item_level_prices, item_assembly_components. Unique parsial (company_id, code) pada items dan (company_id, barcode) pada item_units. CHECK untuk tipe, status, mode harga, diskon 0-100, konversi > 0, qty > 0.
+- Tabel anak tanpa soft delete; perubahan tercatat di audit_logs. Barcode dilepas saat item dihapus.
+
+### Aturan bisnis dan konfigurasi
+- BR-01, BR-02, BR-04 diterapkan. Komponen rakitan wajib bertipe goods (tanpa rakitan bersarang).
+- Ditunda: pemeriksaan stok komponen rakitan (BR-06, Tahap 5); larangan ubah tipe/satuan dasar bila sudah ada stok atau transaksi (Tahap 5); penghitungan diskon efektif (BR-03, Tahap 7); gambar item (P2); multi serial (P3).
+- Prasyarat: ekstensi PHP bcmath.
+
+### Langkah menjalankan
+- php artisan migrate
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual skenario satuan 1,5 dus = 60 pcs, tangga harga, fallback level 1, validasi rakitan, guard hapus.

@@ -128,9 +128,13 @@ final class MasterEntities
     {
         $tabs = [];
 
+        if (Gate::allows('master.item.view')) {
+            $tabs[] = ['slug' => 'items', 'title' => 'Barang & Jasa', 'href' => route('master.items.index')];
+        }
+
         foreach (self::all() as $slug => $def) {
             if (Gate::allows("master.{$def['form']}.view")) {
-                $tabs[] = ['slug' => $slug, 'title' => $def['title']];
+                $tabs[] = ['slug' => $slug, 'title' => $def['title'], 'href' => route('master.crud.index', $slug)];
             }
         }
 

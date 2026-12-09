@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
@@ -16,7 +17,7 @@ type Row = Record<string, any> & { id: number };
 type Props = {
     entity: string;
     title: string;
-    entities: { slug: string; title: string }[];
+    entities: Tab[];
     fields: Field[];
     rows: { data: Row[]; links: { url: string | null; label: string; active: boolean }[] };
     filters: { search?: string };
@@ -107,19 +108,7 @@ export default function Index({ entity, title, entities, fields, rows, filters, 
         <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">Master Data</h2>}>
             <Head title={title} />
             <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap gap-2">
-                    {entities.map((e) => (
-                        <Link
-                            key={e.slug}
-                            href={route('master.crud.index', e.slug)}
-                            className={`rounded px-3 py-1 text-sm ${
-                                e.slug === entity ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 shadow-sm'
-                            }`}
-                        >
-                            {e.title}
-                        </Link>
-                    ))}
-                </div>
+                <MasterTabs entities={entities} active={entity} />
 
                 <div className="flex items-center justify-between gap-2">
                     <form onSubmit={find} className="flex gap-2">
