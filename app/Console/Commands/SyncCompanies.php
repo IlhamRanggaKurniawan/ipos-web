@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\Accounting\Actions\ProvisionAccounting;
+use App\Domain\Inventory\Actions\ProvisionInventory;
 use App\Domain\Settings\Actions\SyncCompanyRoles;
 use App\Domain\Settings\Models\Company;
 use App\Support\Tenancy\CurrentCompany;
@@ -14,12 +15,13 @@ class SyncCompanies extends Command
 
     protected $description = 'Sinkronkan peran/izin dan data awal (akun, penomoran) untuk semua perusahaan.';
 
-    public function handle(SyncCompanyRoles $roles, ProvisionAccounting $accounting): int
+    public function handle(SyncCompanyRoles $roles, ProvisionAccounting $accounting, ProvisionInventory $inventory): int
     {
-        Company::query()->each(function (Company $company) use ($roles, $accounting) {
-            CurrentCompany::using($company->id, function () use ($company, $roles, $accounting) {
+        Company::query()->each(function (Company $company) use ($roles, $accounting, $inventory) {
+            CurrentCompany::using($company->id, function () use ($company, $roles, $accounting, $inventory) {
                 $roles->handle($company);
                 $accounting->handle();
+                $inventory->handle();
             });
 
             $this->line("OK: {$company->name}");

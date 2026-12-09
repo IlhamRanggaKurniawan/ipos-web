@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -46,8 +46,10 @@ class HandleInertiaRequests extends Middleware
                 'master' => Gate::allows('master.item.view'),
                 'accounting' => Gate::allows('accounting.account.view'),
                 'settings' => Gate::any(['settings.company.view', 'settings.general.view', 'settings.numbering.view']),
-                'inventory' => Gate::any(['inventory.stock_position.view', 'inventory.opening_stock.view']),
-            ] : null,
+                'inventory' => Gate::any([
+                    'inventory.stock_position.view', 'inventory.opening_stock.view', 'inventory.adjustment_in.view',
+                    'inventory.adjustment_out.view', 'inventory.opname.view', 'inventory.transfer.view',
+                ]),            ] : null,
         ];
     }
 }

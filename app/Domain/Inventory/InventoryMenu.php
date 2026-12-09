@@ -18,6 +18,12 @@ final class InventoryMenu
             $tabs[] = ['slug' => 'opening-stocks', 'title' => 'Saldo Awal', 'href' => route('inventory.opening-stocks.index')];
         }
 
+        foreach (StockDocuments::KINDS as $kind => $cfg) {
+            if (Gate::allows("inventory.{$cfg['form']}.view")) {
+                $tabs[] = ['slug' => $kind, 'title' => $cfg['label'], 'href' => route('inventory.documents.index', $kind)];
+            }
+        }
+
         return $tabs;
     }
 }

@@ -9,6 +9,7 @@ use App\Domain\Settings\Http\Controllers\GeneralSettingsController;
 use App\Domain\Settings\Http\Controllers\NumberingController;
 use App\Domain\Inventory\Http\Controllers\OpeningStockController;
 use App\Domain\Inventory\Http\Controllers\StockPositionController;
+use App\Domain\Inventory\Http\Controllers\StockDocumentController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -80,6 +81,21 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
     Route::post('opening-stocks', [OpeningStockController::class, 'store'])->name('opening-stocks.store');
     Route::put('opening-stocks/{id}', [OpeningStockController::class, 'update'])->whereNumber('id')->name('opening-stocks.update');
     Route::delete('opening-stocks/{id}', [OpeningStockController::class, 'destroy'])->whereNumber('id')->name('opening-stocks.destroy');
+});
+
+Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::get('opname-load', [StockDocumentController::class, 'opnameLoad'])->name('opname.load');
+
+    Route::prefix('documents/{kind}')->name('documents.')
+        ->where(['kind' => 'adjustment-in|adjustment-out|opname|transfer'])
+        ->group(function () {
+            Route::get('/', [StockDocumentController::class, 'index'])->name('index');
+            Route::get('create', [StockDocumentController::class, 'create'])->name('create');
+            Route::post('/', [StockDocumentController::class, 'store'])->name('store');
+            Route::get('{id}/edit', [StockDocumentController::class, 'edit'])->whereNumber('id')->name('edit');
+            Route::put('{id}', [StockDocumentController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete('{id}', [StockDocumentController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        });
 });
 
 require __DIR__.'/auth.php';

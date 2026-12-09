@@ -22,6 +22,7 @@ final class ProvisionCompany
             // Langkah berikutnya ditambah di sini: master default (2A), akun & setting perkiraan (3), penomoran (4).
             app(\App\Domain\Master\Actions\ProvisionMasterData::class)->handle();
             app(\App\Domain\Accounting\Actions\ProvisionAccounting::class)->handle();
+            app(\App\Domain\Inventory\Actions\ProvisionInventory::class)->handle();
         });
     }
 }

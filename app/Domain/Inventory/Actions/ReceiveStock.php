@@ -20,6 +20,7 @@ final class ReceiveStock
         string $sourceType,
         int $sourceId,
         ?int $sourceLineId = null,
+        CarbonInterface|string|null $receivedAt = null
     ): StockMovement {
         StockLedger::assertInTransaction('ReceiveStock');
         StockLedger::assertStockItem($itemId, $departmentId);
@@ -41,7 +42,7 @@ final class ReceiveStock
         $layer = StockLayer::create([
             'item_id' => $itemId,
             'department_id' => $departmentId,
-            'received_at' => $date->toDateString(),
+            'received_at' => ($receivedAt === null ? $date : Carbon::parse($receivedAt))->toDateString(),
             'qty_in' => $qty,
             'qty_remaining' => $qty,
             'unit_cost' => $cost,

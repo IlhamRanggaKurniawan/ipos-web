@@ -5,7 +5,13 @@ namespace App\Domain\Settings;
 final class DocumentTypes
 {
     /** Jenis dokumen bernomor. Tiap tahap berikutnya menambah jenisnya di sini dan menyeed penghitungnya. */
-    public const LABELS = ['journal' => 'Jurnal'];
+    public const LABELS = [
+        'journal' => 'Jurnal',
+        'stock_adjustment_in' => 'Item Masuk',
+        'stock_adjustment_out' => 'Item Keluar',
+        'stock_opname' => 'Stok Opname',
+        'stock_transfer' => 'Transfer Gudang',
+    ];
 
     public static function keys(): array
     {

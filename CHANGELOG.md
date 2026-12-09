@@ -162,3 +162,34 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: contoh FIFO BR-05 (25.050; 76.050; ditolak saat stok 0), pembatalan stok masuk yang sudah terpakai ditolak, saldo awal ubah/hapus beserta jurnal pembalik.
+
+## [006] 2026-12-09 - Persediaan 5B: item masuk/keluar, stok opname, transfer gudang
+
+### Perubahan
+- Dokumen persediaan: Item Masuk, Item Keluar (jurnal Persediaan <-> Selisih Stok), Stok Opname (selisih fisik vs sistem menjadi masuk atau keluar FIFO, jurnal bila ada selisih), Transfer Gudang (lapisan dipindahkan dengan biaya dan umur FIFO utuh, tanpa jurnal).
+- Ubah dokumen = batalkan pergerakan dan jurnal lama lalu posting ulang; batalkan dokumen = pembalikan + soft delete. Keduanya ditolak bila membuat stok negatif (BR-06). Nomor dokumen dari mesin penomoran (BR-11).
+- Satuan per baris dengan konversi ke satuan dasar (BR-01); harga item masuk diisi per satuan dan disimpan per satuan dasar.
+- Opname: tombol "Muat stok gudang". Komponen ItemPicker untuk pencarian item.
+
+### Berkas
+- Ditambah: app/Domain/Inventory/{StockDocuments,StockDocumentLines}.php, app/Domain/Inventory/Models/{StockAdjustment,StockAdjustmentLine,StockOpname,StockOpnameLine,StockTransfer,StockTransferLine}.php, app/Domain/Inventory/Actions/{UnpostSource,ProvisionInventory,SaveStockAdjustment,SaveStockOpname,SaveStockTransfer,CancelStockDocument}.php, app/Domain/Inventory/Http/Controllers/StockDocumentController.php, resources/js/Components/ItemPicker.tsx, resources/js/Pages/Inventory/Documents/{Index,Form}.tsx, 1 migrasi
+- Diubah: app/Domain/Inventory/Actions/ReceiveStock.php, app/Domain/Inventory/InventoryMenu.php, app/Domain/Settings/DocumentTypes.php, app/Domain/Settings/Actions/ProvisionCompany.php, app/Console/Commands/SyncCompanies.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_09_140001_create_stock_document_tables (rollback: ya)
+- Satu pasang tabel stock_adjustments(+lines) dengan kolom type in/out (kamus data: _in/_out terpisah). Gudang asal/tujuan transfer di header stock_transfers (kamus data: per baris). stock_transfer_lines.value ditambahkan.
+
+### Aturan bisnis dan konfigurasi
+- BR-01, BR-04, BR-05, BR-06, BR-11, BR-13 diterapkan. Dokumen dengan banyak baris memproses baris urut item_id dan mengunci saldo transfer urut gudang (anti-deadlock).
+- Opname barang lebih: biaya lapisan terbaru, atau harga pokok master bila belum ada lapisan [VERIFIKASI]. Item yang sama tidak boleh dua baris dalam satu dokumen.
+- Penghitung nomor baru: stock_adjustment_in (IM), stock_adjustment_out (IK), stock_opname (SO), stock_transfer (TG); disinkronkan lewat app:sync-companies.
+- Ditunda: periode tertutup (BR-12, Tahap 9); kartu stok, stok minimum, mutasi (5C).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: item keluar melebihi stok ditolak tanpa menaikkan nomor, pembatalan item masuk yang sudah terpakai ditolak, transfer mempertahankan nilai stok, opname lebih/kurang/sama, satuan dus.
