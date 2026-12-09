@@ -12,6 +12,7 @@ use App\Domain\Master\Models\Salesperson;
 use App\Domain\Master\Models\Supplier;
 use App\Domain\Master\Models\Unit;
 use Illuminate\Support\Facades\Gate;
+use App\Domain\Accounting\Models\Account;
 
 final class MasterEntities
 {
@@ -56,6 +57,7 @@ final class MasterEntities
                 'fields' => [
                     ['key' => 'name', 'label' => 'Nama bank', 'type' => 'text', 'required' => true, 'max' => 100, 'list' => true],
                     ['key' => 'account_no', 'label' => 'No. rekening', 'type' => 'text', 'max' => 50, 'list' => true],
+                    ['key' => 'account_id', 'label' => 'Akun kas/bank', 'type' => 'select', 'list' => true, 'table' => 'accounts', 'source' => Account::class, 'where' => ['is_cash' => true], 'label_columns' => ['code', 'name']],
                 ],
             ],
             'suppliers' => [
@@ -146,9 +148,15 @@ final class MasterEntities
     {
         return array_map(function (array $f) {
             if (isset($f['source'])) {
-                $f['options'] = $f['source']::query()->orderBy('name')->get(['id', 'name'])
-                    ->map(fn ($r) => ['value' => $r->id, 'label' => $r->name])->all();
-                unset($f['source']);
+                $cols = $f['label_columns'] ?? ['name'];
+                $f['options'] = $f['source']::query()
+                    ->when(isset($f['where']), fn ($q) => $q->where($f['where']))
+                    ->orderBy($cols[0])->get(array_merge(['id'], $cols))
+                    ->map(fn ($r) => [
+                        'value' => $r->id,
+                        'label' => implode(' - ', array_map(fn ($c) => $r->{$c}, $cols)),
+                    ])->all();
+                unset($f['source'], $f['where'], $f['label_columns']);
             }
 
             return $f;

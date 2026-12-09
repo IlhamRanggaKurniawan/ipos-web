@@ -8,10 +8,10 @@ use Illuminate\Validation\Rules\Unique;
 
 final class TenantRule
 {
-    public static function exists(string $table, string $column = 'id'): Exists
+    public static function exists(string $table, string $column = 'id', array $where = []): Exists
     {
         return Rule::exists($table, $column)->where(
-            fn ($q) => $q->where('company_id', CurrentCompany::id())->whereNull('deleted_at')
+            fn ($q) => $q->where('company_id', CurrentCompany::id())->whereNull('deleted_at')->where($where)
         );
     }
 

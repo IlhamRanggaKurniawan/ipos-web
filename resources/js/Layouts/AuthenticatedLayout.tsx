@@ -37,6 +37,9 @@ export default function Authenticated({
                                 <NavLink href={route('master.items.index')} active={route().current('master.*')}>
                                     Master Data
                                 </NavLink>
+                                <NavLink href={route('accounting.accounts.index')} active={route().current('accounting.*')}>
+                                    Akuntansi
+                                </NavLink>
                             </div>
                         </div>
 

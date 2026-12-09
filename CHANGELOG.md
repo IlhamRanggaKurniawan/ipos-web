@@ -68,3 +68,37 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual skenario satuan 1,5 dus = 60 pcs, tangga harga, fallback level 1, validasi rakitan, guard hapus.
+
+## [003] 2026-12-09 - Akuntansi inti: daftar akun, setting perkiraan, mesin jurnal, mesin penomoran
+
+### Perubahan
+- Daftar Akun (CRUD + guard akun sistem/terpakai/siklus induk) dan Setting Perkiraan (17 kunci, validasi tipe akun).
+- PostJournal (BR-13): wajib di dalam transaksi dokumen sumber, debit = kredit, tidak boleh menjurnal akun induk. ReverseJournal: jurnal pembalik, bukan menimpa.
+- NextDocumentNumber (BR-11): penghitung atomik dengan kunci baris, token [CNT] [THN] [BLN] [BLNTHN] [DEPT].
+- Seed akun Lampiran B + 5-1100 Diskon Pembelian, setting perkiraan, dan penghitung jurnal per perusahaan (ProvisionAccounting, idempoten).
+- Bank terhubung ke akun kas/bank (banks.account_id).
+- Perintah app:sync-companies untuk menyinkronkan perusahaan yang sudah ada.
+
+### Berkas
+- Ditambah: app/Domain/Accounting/{AccountingDefaults,AccountingMenu}.php, app/Domain/Accounting/Models/{Account,AccountSetting,Journal,JournalLine}.php, app/Domain/Accounting/Actions/{PostJournal,ReverseJournal,SaveAccount,ProvisionAccounting}.php, app/Domain/Accounting/Http/Controllers/{AccountController,AccountSettingController}.php, app/Domain/Settings/Models/NumberSequence.php, app/Domain/Settings/Actions/NextDocumentNumber.php, app/Console/Commands/SyncCompanies.php, resources/js/Pages/Accounting/AccountSettings/Index.tsx, 3 migrasi
+- Diubah: app/Domain/Settings/Actions/{PermissionRegistry,ProvisionCompany}.php, app/Support/Tenancy/TenantRule.php, app/Domain/Master/{MasterEntities.php,Http/Controllers/MasterEntityController.php,Models/Bank.php}, routes/web.php, resources/js/Pages/Master/Crud/Index.tsx, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_09_120001_create_accounts_tables (rollback: ya; FK banks.account_id)
+- Migrasi: 2026_12_09_120002_create_journals_tables (rollback: ya; trigger deferred journal_lines_balanced menjaga debit = kredit)
+- Migrasi: 2026_12_09_120003_create_number_sequences_table (rollback: ya)
+- journals.reversal_of_id ditambahkan di luar kamus data (membedakan jurnal pembalik dari jurnal aktif dokumen). Jurnal tanpa soft delete (tidak boleh diubah/dihapus).
+
+### Aturan bisnis dan konfigurasi
+- BR-11 (mesin), BR-13, BR-14 (izin accounting.*).
+- Akun 5-1100 Diskon Pembelian ditambahkan ke seed karena kunci purchase_discount wajib (§8) tetapi tidak ada di Lampiran B. Bentuk token [THN]/[BLNTHN] ditandai [VERIFIKASI].
+- Ditunda: pemeriksaan periode tertutup di PostJournal (BR-12, Tahap 9); UI penomoran (Tahap 4/11); jurnal manual (Tahap 8).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: daftar akun, setting perkiraan, PostJournal/ReverseJournal via tinker (seimbang, tidak seimbang, di luar transaksi).

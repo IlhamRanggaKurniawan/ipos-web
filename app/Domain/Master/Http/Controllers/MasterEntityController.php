@@ -130,7 +130,7 @@ class MasterEntityController extends Controller
                 case 'select':
                     $r[] = isset($f['options'])
                         ? Rule::in(array_column($f['options'], 'value'))
-                        : TenantRule::exists($f['table']);
+                        : TenantRule::exists($f['table'], 'id', $f['where'] ?? []);
                     break;
             }
 

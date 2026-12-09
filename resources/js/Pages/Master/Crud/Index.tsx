@@ -22,12 +22,15 @@ type Props = {
     rows: { data: Row[]; links: { url: string | null; label: string; active: boolean }[] };
     filters: { search?: string };
     can: { create: boolean; update: boolean; delete: boolean };
+    urls?: { index: string; store: string; item: string };
+    heading?: string;
 };
 
-export default function Index({ entity, title, entities, fields, rows, filters, can }: Props) {
+export default function Index({ entity, title, entities, fields, rows, filters, can, urls, heading }: Props) {
     const { errors } = usePage<any>().props;
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
     const [search, setSearch] = useState(filters.search ?? '');
+    const itemUrl = (id: number) => urls ? urls.item.replace(/\/0$/, `/${id}`) : route('master.crud.update', { entity, id });
 
     const blank: Record<string, any> = Object.fromEntries(
         fields.map((f) => [f.key, f.default ?? (f.type === 'boolean' ? false : '')]),
@@ -48,21 +51,21 @@ export default function Index({ entity, title, entities, fields, rows, filters, 
         e.preventDefault();
         const opts = { preserveScroll: true, onSuccess: () => setEditing(null) };
         if (editing === 'new') {
-            form.post(route('master.crud.store', entity), opts);
+            form.post(urls?.store ?? route('master.crud.store', entity), opts);
         } else {
-            form.put(route('master.crud.update', { entity, id: (editing as Row).id }), opts);
+            form.put(itemUrl((editing as Row).id), opts);
         }
     };
 
     const remove = (row: Row) => {
         if (confirm('Hapus data ini?')) {
-            router.delete(route('master.crud.destroy', { entity, id: row.id }), { preserveScroll: true });
+            router.delete(itemUrl(row.id), { preserveScroll: true });
         }
     };
 
     const find = (e: FormEvent) => {
         e.preventDefault();
-        router.get(route('master.crud.index', entity), { search }, { preserveState: true });
+        router.get(urls?.index ?? route('master.crud.index', entity), { search }, { preserveState: true });
     };
 
     const display = (f: Field, v: any) => {
@@ -105,7 +108,7 @@ export default function Index({ entity, title, entities, fields, rows, filters, 
     const listFields = fields.filter((f) => f.list);
 
     return (
-        <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">Master Data</h2>}>
+        <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">{heading ?? 'Master Data'}</h2>}>
             <Head title={title} />
             <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
                 <MasterTabs entities={entities} active={entity} />

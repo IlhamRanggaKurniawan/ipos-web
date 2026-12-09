@@ -2,6 +2,8 @@
 
 use App\Domain\Master\Http\Controllers\MasterEntityController;
 use App\Domain\Master\Http\Controllers\ItemController;
+use App\Domain\Accounting\Http\Controllers\AccountController;
+use App\Domain\Accounting\Http\Controllers\AccountSettingController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -45,6 +47,16 @@ Route::middleware('auth')->prefix('master')->name('master.')->group(function () 
     Route::get('items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->name('items.edit');
     Route::put('items/{id}', [ItemController::class, 'update'])->whereNumber('id')->name('items.update');
     Route::delete('items/{id}', [ItemController::class, 'destroy'])->whereNumber('id')->name('items.destroy');
+});
+
+
+Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(function () {
+    Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
+    Route::post('accounts', [AccountController::class, 'store'])->name('accounts.store');
+    Route::put('accounts/{id}', [AccountController::class, 'update'])->whereNumber('id')->name('accounts.update');
+    Route::delete('accounts/{id}', [AccountController::class, 'destroy'])->whereNumber('id')->name('accounts.destroy');
+    Route::get('account-settings', [AccountSettingController::class, 'index'])->name('account-settings.index');
+    Route::put('account-settings', [AccountSettingController::class, 'update'])->name('account-settings.update');
 });
 
 require __DIR__.'/auth.php';
