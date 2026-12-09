@@ -43,6 +43,11 @@ export default function Authenticated({
                                         Pengaturan
                                     </NavLink>
                                 )}
+                                {nav?.inventory && (
+                                    <NavLink href={route('inventory.stock-position.index')} active={route().current('inventory.*')}>
+                                        Persediaan
+                                    </NavLink>
+                                )}
                             </div>
                         </div>
 

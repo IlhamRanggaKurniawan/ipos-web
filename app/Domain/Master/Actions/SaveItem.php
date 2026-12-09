@@ -2,6 +2,7 @@
 
 namespace App\Domain\Master\Actions;
 
+use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemAssemblyComponent;
 use App\Domain\Master\Models\ItemLevelPrice;
@@ -19,7 +20,7 @@ final class SaveItem
         $data = $this->normalize($data, $item);
 
         return DB::transaction(function () use ($data, $item) {
-            $item ??= new Item();
+            $item ??= new Item;
 
             $item->fill(Arr::only($data, [
                 'code', 'name', 'type', 'category_id', 'brand_id', 'base_unit_id', 'cost_price', 'sell_status',
@@ -40,7 +41,11 @@ final class SaveItem
         $base = (int) $d['base_unit_id'];
 
         if ($item && $item->type === 'goods' && $d['type'] !== 'goods' && $item->isInUse()) {
-            $this->fail('type', 'Tipe tidak dapat diubah dari Barang karena item dipakai sebagai komponen rakitan.');
+            $this->fail('type', 'Tipe tidak dapat diubah dari Barang karena item sudah dipakai (komponen rakitan atau pergerakan stok).');
+        }
+
+        if ($item && (int) $item->base_unit_id !== $base && StockMovement::query()->where('item_id', $item->id)->exists()) {
+            $this->fail('units', 'Satuan dasar tidak dapat diubah karena item sudah memiliki pergerakan stok.');
         }
 
         foreach (['cost_price', 'disc1', 'disc2', 'disc3', 'min_stock'] as $k) {
@@ -119,6 +124,7 @@ final class SaveItem
                         $units[$uid]['sell_price'] = null;
                     }
                 }
+
                 return [[], []];
 
             case 'unit': // harga ditentukan per satuan
@@ -127,18 +133,21 @@ final class SaveItem
                         $this->fail('units', 'Harga jual wajib diisi untuk setiap satuan.');
                     }
                 }
+
                 return [[], []];
 
             case 'qty_tier':
                 foreach ($unitIds as $uid) {
                     $units[$uid]['sell_price'] = null;
                 }
+
                 return [$this->tiers($unitIds, $tiers), []];
 
             default: // level
                 foreach ($unitIds as $uid) {
                     $units[$uid]['sell_price'] = null;
                 }
+
                 return [[], $this->levels($unitIds, $levels)];
         }
     }

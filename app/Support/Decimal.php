@@ -20,4 +20,13 @@ final class Decimal
     {
         return bccomp((string) $a, (string) $b, $scale);
     }
+
+    public static function trim(?string $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
+    }
 }

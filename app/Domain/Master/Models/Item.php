@@ -2,6 +2,7 @@
 
 namespace App\Domain\Master\Models;
 
+use App\Domain\Inventory\Models\StockMovement;
 use App\Support\Models\TenantModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,7 +71,7 @@ class Item extends TenantModel
 
     public function isInUse(): bool
     {
-        return ItemAssemblyComponent::query()->where('component_item_id', $this->id)->whereHas('assembly')->exists();
-        // Diperluas di Tahap 5+ (stok dan transaksi).
+        return ItemAssemblyComponent::query()->where('component_item_id', $this->id)->whereHas('assembly')->exists()
+            || StockMovement::query()->where('item_id', $this->id)->exists();
     }
 }

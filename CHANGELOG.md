@@ -129,3 +129,36 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: sinkron nama perusahaan ke settings, validasi pengaturan umum, validasi format nomor, penghitung departemen, nomor jurnal mengikuti format baru.
+
+## [005] 2026-12-09 - Persediaan 5A: buku stok FIFO tanpa stok negatif dan saldo awal stok
+
+### Perubahan
+- Engine stok: ReceiveStock (lapisan + pergerakan + saldo), ConsumeStockFifo (FIFO, kunci baris saldo dan lapisan, preferensi lapisan untuk retur beli), ReverseStockMovement (batal/ubah; stok masuk yang sudah terpakai ditolak). StockLedger: kunci saldo, urutan baris anti-deadlock.
+- Saldo awal stok (SaveOpeningStock/DeleteOpeningStock): lapisan stok + jurnal Persediaan / Modal awal; ubah = batalkan lama lalu posting baru.
+- Halaman Posisi Stok dan Saldo Awal; menu Persediaan; izin inventory.*.
+- Guard: item dengan pergerakan stok tidak bisa dihapus, tipe goods tidak bisa diubah, satuan dasar tidak bisa diubah; departemen dengan pergerakan tidak bisa dihapus.
+
+### Berkas
+- Ditambah: app/Domain/Inventory/{StockLedger,InventoryMenu}.php, app/Domain/Inventory/Models/{StockBalance,StockLayer,StockMovement,StockConsumption,OpeningStock}.php, app/Domain/Inventory/Actions/{ReceiveStock,ConsumeStockFifo,ReverseStockMovement,SaveOpeningStock,DeleteOpeningStock}.php, app/Domain/Inventory/Http/Controllers/{StockPositionController,OpeningStockController}.php, resources/js/Pages/Inventory/{StockPosition,OpeningStocks}/Index.tsx, 2 migrasi
+- Diubah: app/Support/Decimal.php, app/Domain/Accounting/{AccountingDefaults.php,Models/Journal.php}, app/Domain/Settings/Actions/PermissionRegistry.php, app/Domain/Master/{Models/Item.php,Models/Department.php,Actions/SaveItem.php}, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_09_130001_create_stock_tables (rollback: ya)
+- Migrasi: 2026_12_09_130002_create_opening_stocks_table (rollback: ya)
+- CHECK BR-06: stock_balances.qty_base >= 0; stock_layers.qty_remaining >= 0 dan <= qty_in.
+- Di luar kamus data: tabel stock_consumptions (lapisan yang dipakai tiap pergerakan keluar, untuk pembatalan dan HPP retur BR-07); kolom stock_movements.{source_line_id,layer_id,reversal_of_id,reversed_by}; unit_cost memakai 4 desimal (biaya per satuan, bukan jumlah uang), value 2 desimal.
+- FIFO diurutkan received_at lalu id. Pembulatan sen per lapisan dapat muncul pada biaya satuan tak bulat.
+
+### Aturan bisnis dan konfigurasi
+- BR-01 (stok dalam satuan dasar), BR-04 (hanya goods), BR-05, BR-06 (validasi dalam transaksi + kunci baris + CHECK), BR-13 (jurnal saldo awal).
+- Kunci account_settings baru: opening_equity (bawaan 3-1000). Saldo awal stok memakai satuan dasar.
+- Ditunda: periode tertutup (BR-12, Tahap 9); saldo awal akun (Tahap 8) wajib tidak mengisi Persediaan lagi agar tidak ganda; kartu stok, item masuk/keluar, opname, transfer, stok minimum (5B).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: contoh FIFO BR-05 (25.050; 76.050; ditolak saat stok 0), pembatalan stok masuk yang sudah terpakai ditolak, saldo awal ubah/hapus beserta jurnal pembalik.

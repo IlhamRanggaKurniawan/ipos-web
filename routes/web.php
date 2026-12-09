@@ -7,6 +7,8 @@ use App\Domain\Accounting\Http\Controllers\AccountSettingController;
 use App\Domain\Settings\Http\Controllers\CompanyProfileController;
 use App\Domain\Settings\Http\Controllers\GeneralSettingsController;
 use App\Domain\Settings\Http\Controllers\NumberingController;
+use App\Domain\Inventory\Http\Controllers\OpeningStockController;
+use App\Domain\Inventory\Http\Controllers\StockPositionController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -70,6 +72,14 @@ Route::middleware('auth')->prefix('settings')->name('settings.')->group(function
     Route::post('numbering', [NumberingController::class, 'store'])->name('numbering.store');
     Route::put('numbering/{id}', [NumberingController::class, 'update'])->whereNumber('id')->name('numbering.update');
     Route::delete('numbering/{id}', [NumberingController::class, 'destroy'])->whereNumber('id')->name('numbering.destroy');
+});
+
+Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::get('stock-position', [StockPositionController::class, 'index'])->name('stock-position.index');
+    Route::get('opening-stocks', [OpeningStockController::class, 'index'])->name('opening-stocks.index');
+    Route::post('opening-stocks', [OpeningStockController::class, 'store'])->name('opening-stocks.store');
+    Route::put('opening-stocks/{id}', [OpeningStockController::class, 'update'])->whereNumber('id')->name('opening-stocks.update');
+    Route::delete('opening-stocks/{id}', [OpeningStockController::class, 'destroy'])->whereNumber('id')->name('opening-stocks.destroy');
 });
 
 require __DIR__.'/auth.php';

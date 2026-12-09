@@ -24,4 +24,10 @@ class Journal extends Model
     {
         return $this->hasMany(JournalLine::class);
     }
+
+    public function scopeActiveFor($query, string $type, int $id)
+    {
+        return $query->where('source_type', $type)->where('source_id', $id)
+            ->whereNull('reversed_by')->whereNull('reversal_of_id');
+    }
 }

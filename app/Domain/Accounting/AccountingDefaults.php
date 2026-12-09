@@ -46,5 +46,6 @@ final class AccountingDefaults
         'stock_adjustment' => ['Selisih stok', '5-2000', ['expense', 'cogs'], false],
         'retained_earnings' => ['Laba ditahan', '3-2000', ['equity'], false],
         'current_profit' => ['Laba tahun berjalan', '3-3000', ['equity'], false],
+        'opening_equity' => ['Modal awal (lawan saldo awal)', '3-1000', ['equity'], false],
     ];
 }
