@@ -23,7 +23,7 @@ final class PermissionRegistry
     {
         return [
             'master' => ['item', 'item_category', 'brand', 'unit', 'department', 'bank', 'supplier', 'customer_group', 'customer', 'salesperson'],
-            'settings' => ['user', 'role', 'company', 'general'],
+            'settings' => ['user', 'role', 'company', 'general', 'numbering'],
             'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],  
         ];
     }

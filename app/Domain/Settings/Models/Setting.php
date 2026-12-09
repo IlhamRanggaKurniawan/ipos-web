@@ -4,10 +4,10 @@ namespace App\Domain\Settings\Models;
 
 use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
-
+use App\Support\Audit\RecordsAudit;
 class Setting extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, RecordsAudit;
 
     protected $fillable = ['key', 'value'];
 

@@ -4,6 +4,9 @@ use App\Domain\Master\Http\Controllers\MasterEntityController;
 use App\Domain\Master\Http\Controllers\ItemController;
 use App\Domain\Accounting\Http\Controllers\AccountController;
 use App\Domain\Accounting\Http\Controllers\AccountSettingController;
+use App\Domain\Settings\Http\Controllers\CompanyProfileController;
+use App\Domain\Settings\Http\Controllers\GeneralSettingsController;
+use App\Domain\Settings\Http\Controllers\NumberingController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -49,7 +52,6 @@ Route::middleware('auth')->prefix('master')->name('master.')->group(function () 
     Route::delete('items/{id}', [ItemController::class, 'destroy'])->whereNumber('id')->name('items.destroy');
 });
 
-
 Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(function () {
     Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
     Route::post('accounts', [AccountController::class, 'store'])->name('accounts.store');
@@ -57,6 +59,17 @@ Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(func
     Route::delete('accounts/{id}', [AccountController::class, 'destroy'])->whereNumber('id')->name('accounts.destroy');
     Route::get('account-settings', [AccountSettingController::class, 'index'])->name('account-settings.index');
     Route::put('account-settings', [AccountSettingController::class, 'update'])->name('account-settings.update');
+});
+
+Route::middleware('auth')->prefix('settings')->name('settings.')->group(function () {
+    Route::get('company', [CompanyProfileController::class, 'edit'])->name('company.edit');
+    Route::put('company', [CompanyProfileController::class, 'update'])->name('company.update');
+    Route::get('general', [GeneralSettingsController::class, 'edit'])->name('general.edit');
+    Route::put('general', [GeneralSettingsController::class, 'update'])->name('general.update');
+    Route::get('numbering', [NumberingController::class, 'index'])->name('numbering.index');
+    Route::post('numbering', [NumberingController::class, 'store'])->name('numbering.store');
+    Route::put('numbering/{id}', [NumberingController::class, 'update'])->whereNumber('id')->name('numbering.update');
+    Route::delete('numbering/{id}', [NumberingController::class, 'destroy'])->whereNumber('id')->name('numbering.destroy');
 });
 
 require __DIR__.'/auth.php';

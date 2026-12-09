@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Domain\Settings;
+
+final class DocumentTypes
+{
+    /** Jenis dokumen bernomor. Tiap tahap berikutnya menambah jenisnya di sini dan menyeed penghitungnya. */
+    public const LABELS = ['journal' => 'Jurnal'];
+
+    public static function keys(): array
+    {
+        return array_keys(self::LABELS);
+    }
+
+    public static function label(string $type): string
+    {
+        return self::LABELS[$type] ?? $type;
+    }
+
+    public static function options(): array
+    {
+        return array_map(
+            fn ($value, $label) => ['value' => $value, 'label' => $label],
+            array_keys(self::LABELS),
+            array_values(self::LABELS),
+        );
+    }
+}

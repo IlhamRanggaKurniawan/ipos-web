@@ -102,3 +102,30 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: daftar akun, setting perkiraan, PostJournal/ReverseJournal via tinker (seimbang, tidak seimbang, di luar transaksi).
+
+## [004] 2026-12-09 - Pengaturan: data perusahaan, pengaturan umum, penomoran transaksi
+
+### Perubahan
+- Halaman Data Perusahaan (nama, alamat, telepon; disinkronkan ke settings), Pengaturan Umum (digit desimal 0-3, jatuh tempo default 0-100 hari, pelanggan umum default), dan Penomoran (ubah format/digit/nomor terakhir, penghitung khusus departemen).
+- BR-11: format wajib memuat [CNT], token divalidasi, hasil maksimal 50 karakter; penghitung umum tidak bisa dihapus.
+- NumberFormat menjadi satu sumber render/validasi format; GeneralSettings sebagai pembaca pengaturan umum untuk modul transaksi.
+- Setting diaudit (RecordsAudit). Menu navigasi mengikuti hak akses (nav dibagikan lewat Inertia).
+
+### Berkas
+- Ditambah: app/Domain/Settings/{NumberFormat,DocumentTypes,GeneralSettings,SettingsMenu}.php, app/Domain/Settings/Actions/{SaveCompanyProfile,SaveGeneralSettings,SaveNumberSequence,DeleteNumberSequence}.php, app/Domain/Settings/Http/Controllers/{CompanyProfileController,GeneralSettingsController,NumberingController}.php, resources/js/Pages/Settings/{Company/Edit,General/Edit,Numbering/Index}.tsx
+- Diubah: app/Domain/Settings/Actions/{NextDocumentNumber,PermissionRegistry}.php, app/Domain/Settings/Models/Setting.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Tidak ada migrasi.
+
+### Aturan bisnis dan konfigurasi
+- BR-11 (UI + validasi), BR-14 (izin settings.numbering.*), BR-16 (audit settings). Kunci settings: company_address ditambahkan.
+- Pengaturan digit desimal dan jatuh tempo baru dipakai modul transaksi (Tahap 6-7). Pengguna, peran, backup/restore menyusul di Tahap 11.
+
+### Langkah menjalankan
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: sinkron nama perusahaan ke settings, validasi pengaturan umum, validasi format nomor, penghitung departemen, nomor jurnal mengikuti format baru.

@@ -10,7 +10,7 @@ export default function Authenticated({
     children,
 }: PropsWithChildren<{ header?: ReactNode }>) {
     const user = usePage().props.auth.user;
-    const { flash } = usePage<any>().props;
+    const { flash, nav } = usePage<any>().props;
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] =
         useState(false);
@@ -28,18 +28,21 @@ export default function Authenticated({
                             </div>
 
                             <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    href={route('dashboard')}
-                                    active={route().current('dashboard')}
-                                >
-                                    Dashboard
-                                </NavLink>
-                                <NavLink href={route('master.items.index')} active={route().current('master.*')}>
-                                    Master Data
-                                </NavLink>
-                                <NavLink href={route('accounting.accounts.index')} active={route().current('accounting.*')}>
-                                    Akuntansi
-                                </NavLink>
+                                {nav?.master && (
+                                    <NavLink href={route('master.items.index')} active={route().current('master.*')}>
+                                        Master Data
+                                    </NavLink>
+                                )}
+                                {nav?.accounting && (
+                                    <NavLink href={route('accounting.accounts.index')} active={route().current('accounting.*')}>
+                                        Akuntansi
+                                    </NavLink>
+                                )}
+                                {nav?.settings && (
+                                    <NavLink href={route('settings.company.edit')} active={route().current('settings.*')}>
+                                        Pengaturan
+                                    </NavLink>
+                                )}
                             </div>
                         </div>
 

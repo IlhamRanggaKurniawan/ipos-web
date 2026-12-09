@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,6 +42,11 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'warning' => fn () => $request->session()->get('warning'),
             ],
+            'nav' => fn () => $request->user() ? [
+                'master' => Gate::allows('master.item.view'),
+                'accounting' => Gate::allows('accounting.account.view'),
+                'settings' => Gate::any(['settings.company.view', 'settings.general.view', 'settings.numbering.view']),
+            ] : null,
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Domain\Settings\Actions;
 
 use App\Domain\Master\Models\Department;
 use App\Domain\Settings\Models\NumberSequence;
+use App\Domain\Settings\NumberFormat;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -44,19 +45,12 @@ final class NextDocumentNumber
             ->first();
     }
 
-    /** Token: [CNT] wajib, [THN] tahun 4 digit, [BLN] bulan 2 digit, [BLNTHN] bulan+tahun 2 digit, [DEPT] kode departemen. [VERIFIKASI] bentuk token. */
     private function render(NumberSequence $sequence, CarbonInterface $date, ?int $departmentId): string
     {
         $dept = $departmentId !== null
             ? (string) Department::query()->whereKey($departmentId)->value('code')
-            : '';
+            : null;
 
-        return strtr($sequence->format, [
-            '[CNT]' => str_pad((string) $sequence->last_number, $sequence->digits, '0', STR_PAD_LEFT),
-            '[THN]' => $date->format('Y'),
-            '[BLN]' => $date->format('m'),
-            '[BLNTHN]' => $date->format('my'),
-            '[DEPT]' => $dept,
-        ]);
+        return NumberFormat::render($sequence->format, $sequence->digits, $sequence->last_number, $dept, $date);
     }
 }
