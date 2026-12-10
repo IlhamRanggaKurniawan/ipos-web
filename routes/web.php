@@ -10,6 +10,8 @@ use App\Domain\Settings\Http\Controllers\GeneralSettingsController;
 use App\Domain\Settings\Http\Controllers\NumberingController;
 use App\Domain\Inventory\Http\Controllers\OpeningStockController;
 use App\Domain\Inventory\Http\Controllers\StockPositionController;
+use App\Domain\Purchasing\Http\Controllers\PayablePaymentController;
+use App\Domain\Purchasing\Http\Controllers\PayableReportController;
 use App\Domain\Inventory\Http\Controllers\StockDocumentController;
 use App\Domain\Purchasing\Http\Controllers\PurchaseDocumentController;
 use App\Domain\Master\MasterEntities;
@@ -120,6 +122,20 @@ Route::middleware('auth')->prefix('purchasing')->name('purchasing.')->group(func
             Route::put('{id}', [PurchaseDocumentController::class, 'update'])->whereNumber('id')->name('update');
             Route::delete('{id}', [PurchaseDocumentController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
+});
+
+
+Route::middleware('auth')->prefix('purchasing')->name('purchasing.')->group(function () {
+    Route::get('payments', [PayablePaymentController::class, 'index'])->name('payments.index');
+    Route::get('payments/payables', [PayablePaymentController::class, 'payables'])->name('payments.payables');
+    Route::get('payments/create', [PayablePaymentController::class, 'create'])->name('payments.create');
+    Route::post('payments', [PayablePaymentController::class, 'store'])->name('payments.store');
+    Route::get('payments/{id}/edit', [PayablePaymentController::class, 'edit'])->whereNumber('id')->name('payments.edit');
+    Route::put('payments/{id}', [PayablePaymentController::class, 'update'])->whereNumber('id')->name('payments.update');
+    Route::delete('payments/{id}', [PayablePaymentController::class, 'destroy'])->whereNumber('id')->name('payments.destroy');
+
+    Route::get('payables', [PayableReportController::class, 'outstanding'])->name('payables.index');
+    Route::get('price-history', [PayableReportController::class, 'priceHistory'])->name('price-history.index');
 });
 
 require __DIR__.'/auth.php';

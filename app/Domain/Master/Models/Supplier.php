@@ -2,6 +2,7 @@
 
 namespace App\Domain\Master\Models;
 
+use App\Domain\Purchasing\Models\PayablePayment;
 use App\Domain\Purchasing\Models\Purchase;
 use App\Domain\Purchasing\Models\PurchaseReturn;
 use App\Support\Models\TenantModel;
@@ -17,7 +18,8 @@ class Supplier extends TenantModel
 
     public function isInUse(): bool
     {
+
         return Purchase::withTrashed()->where('supplier_id', $this->id)->exists()
-            || PurchaseReturn::withTrashed()->where('supplier_id', $this->id)->exists();
+            || PurchaseReturn::withTrashed()->where('supplier_id', $this->id)->exists() || PayablePayment::withTrashed()->where('supplier_id', $this->id)->exists();
     }
 }

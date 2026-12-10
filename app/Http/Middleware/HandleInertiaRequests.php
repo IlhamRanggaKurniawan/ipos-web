@@ -2,8 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Accounting\AccountingMenu;
+use App\Domain\Inventory\InventoryMenu;
+use App\Domain\Master\MasterEntities;
+use App\Domain\Purchasing\PurchasingMenu;
+use App\Domain\Settings\SettingsMenu;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -43,15 +47,11 @@ class HandleInertiaRequests extends Middleware
                 'warning' => fn () => $request->session()->get('warning'),
             ],
             'nav' => fn () => $request->user() ? [
-                'master' => Gate::allows('master.item.view'),
-                'accounting' => Gate::allows('accounting.account.view'),
-                'settings' => Gate::any(['settings.company.view', 'settings.general.view', 'settings.numbering.view']),
-                'inventory' => Gate::any([
-                    'inventory.stock_position.view', 'inventory.opening_stock.view', 'inventory.adjustment_in.view',
-                    'inventory.adjustment_out.view', 'inventory.opname.view', 'inventory.transfer.view',
-                    'master.stock_card.view', 'inventory.stock_minimum.view', 'inventory.stock_mutation.view',
-                ]),
-                'purchasing' => Gate::any(['purchasing.purchase.view', 'purchasing.purchase_return.view']),
+                'master' => MasterEntities::tabs()[0]['href'] ?? null,
+                'accounting' => AccountingMenu::tabs()[0]['href'] ?? null,
+                'inventory' => InventoryMenu::tabs()[0]['href'] ?? null,
+                'purchasing' => PurchasingMenu::tabs()[0]['href'] ?? null,
+                'settings' => SettingsMenu::tabs()[0]['href'] ?? null,
             ] : null,
         ];
     }

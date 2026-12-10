@@ -14,7 +14,7 @@ final class PermissionRegistry
         'Staf Penjualan' => ['master.*.view', 'sales.*.view', 'sales.*.create', 'sales.*.update'],
         'Staf Pembelian' => ['master.*.view', 'purchasing.*.view', 'purchasing.*.create', 'purchasing.*.update'],
         'Staf Gudang' => ['master.*.view', 'inventory.*.view', 'inventory.*.create', 'inventory.*.update'],
-        'Akuntan' => ['master.*.view', 'accounting.*', 'process.*', 'report.*'],
+        'Akuntan' => ['master.*.view', 'accounting.*', 'process.*', 'report.*', 'purchasing.payable.view', 'purchasing.payable_payment.view'],        
         'Pemilik' => ['report.*.view'],
     ];
 
@@ -26,7 +26,7 @@ final class PermissionRegistry
             'settings' => ['user', 'role', 'company', 'general', 'numbering'],
             'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],
             'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],
-            'purchasing' => ['purchase', 'purchase_return', 'payable_payment', 'payable'],
+            'purchasing' => ['purchase', 'purchase_return', 'payable_payment', 'payable', 'price_history'],
         ];
     }
 

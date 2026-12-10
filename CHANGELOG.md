@@ -254,3 +254,33 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: total diskon bertingkat 83.790, konversi dus, jurnal dan hutang pembelian kredit, pembatalan pembelian yang barangnya terpakai ditolak, retur memakai lapisan pembelian asal (10.200), batas retur, potong hutang.
+
+## [009] 2026-12-10 - Pembelian 6B: pembayaran hutang, hutang beredar, riwayat harga beli
+
+### Perubahan
+- Pembayaran Hutang (BR-08): satu pembayaran dialokasikan ke beberapa faktur, boleh sebagian; kelebihan bayar ditolak; metode tunai/kartu debit/kartu kredit dengan bank; jurnal Hutang lawan Kas/Bank. Ubah dan batalkan mengembalikan hutang dan membalik jurnal.
+- Hutang Beredar: per faktur (sisa, retur, hari lewat jatuh tempo, filter supplier dan jatuh tempo) dan umur hutang per supplier (belum jatuh tempo, 1-30, 31-60, 61-90, >90).
+- Riwayat Harga Beli per item (filter supplier dan tanggal) dengan ringkasan biaya terakhir, terendah, dan tertinggi per satuan dasar.
+- Menu utama memakai tab pertama yang boleh dibuka pengguna (menghindari 403 pada izin sebagian). Akuntan mendapat izin lihat hutang beredar dan pembayaran hutang.
+
+### Berkas
+- Ditambah: app/Domain/Purchasing/Models/{PayablePayment,PayablePaymentAllocation}.php, app/Domain/Purchasing/Actions/PostPayablePayment.php, app/Domain/Purchasing/Http/Controllers/{PayablePaymentController,PayableReportController}.php, resources/js/Pages/Purchasing/Payments/{Index,Form}.tsx, resources/js/Pages/Purchasing/Reports/{Outstanding,PriceHistory}.tsx, 1 migrasi
+- Diubah: app/Domain/Purchasing/PurchasingMenu.php, app/Domain/Purchasing/Actions/ProvisionPurchasing.php, app/Domain/Settings/{DocumentTypes.php,Actions/PermissionRegistry.php}, app/Domain/Master/Models/{Supplier,Bank}.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_160001_create_payable_payment_tables (rollback: ya)
+- Tabel: payable_payments, payable_payment_allocations (unik per pembayaran+hutang, amount > 0). payables CHECK paid + returned <= amount menjadi pengaman kelebihan bayar di database.
+
+### Aturan bisnis dan konfigurasi
+- BR-08, BR-11 (penghitung payable_payment=BH), BR-13, BR-14.
+- Umur hutang dihitung dari sisa saat ini; "per tanggal" hanya menggeser hari lewat jatuh tempo, bukan saldo historis [VERIFIKASI].
+- Ditunda: saldo awal hutang (opening_payables) di Tahap 8 (payables.purchase_id akan dilonggarkan saat itu); periode tertutup (BR-12, Tahap 9); ekspor/cetak laporan (Tahap 10).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: bayar sebagian, kelebihan bayar ditolak, beberapa faktur sekaligus, ubah/batal pembayaran, pembatalan pembelian setelah dibayar ditolak, total umur = total per faktur.

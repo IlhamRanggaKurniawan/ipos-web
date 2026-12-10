@@ -29,29 +29,19 @@ export default function Authenticated({
 
                             <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
                                 {nav?.master && (
-                                    <NavLink href={route('master.items.index')} active={route().current('master.*')}>
-                                        Master Data
-                                    </NavLink>
+                                    <NavLink href={nav.master} active={route().current('master.*')}>Master Data</NavLink>
                                 )}
                                 {nav?.accounting && (
-                                    <NavLink href={route('accounting.accounts.index')} active={route().current('accounting.*')}>
-                                        Akuntansi
-                                    </NavLink>
-                                )}
-                                {nav?.settings && (
-                                    <NavLink href={route('settings.company.edit')} active={route().current('settings.*')}>
-                                        Pengaturan
-                                    </NavLink>
+                                    <NavLink href={nav.accounting} active={route().current('accounting.*')}>Akuntansi</NavLink>
                                 )}
                                 {nav?.inventory && (
-                                    <NavLink href={route('inventory.stock-position.index')} active={route().current('inventory.*')}>
-                                        Persediaan
-                                    </NavLink>
+                                    <NavLink href={nav.inventory} active={route().current('inventory.*')}>Persediaan</NavLink>
                                 )}
                                 {nav?.purchasing && (
-                                    <NavLink href={route('purchasing.documents.index', 'purchases')} active={route().current('purchasing.*')}>
-                                        Pembelian
-                                    </NavLink>
+                                    <NavLink href={nav.purchasing} active={route().current('purchasing.*')}>Pembelian</NavLink>
+                                )}
+                                {nav?.settings && (
+                                    <NavLink href={nav.settings} active={route().current('settings.*')}>Pengaturan</NavLink>
                                 )}
                             </div>
                         </div>

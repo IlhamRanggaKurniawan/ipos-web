@@ -13,6 +13,7 @@ final class DocumentTypes
         'stock_transfer' => 'Transfer Gudang',
         'purchase' => 'Pembelian',
         'purchase_return' => 'Retur Beli',
+        'payable_payment' => 'Pembayaran Hutang',
     ];
 
     public static function keys(): array
