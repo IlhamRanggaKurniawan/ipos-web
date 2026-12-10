@@ -22,11 +22,10 @@ final class PermissionRegistry
     public static function forms(): array
     {
         return [
-            'master' => ['item', 'item_category', 'brand', 'unit', 'department', 'bank', 'supplier', 'customer_group', 'customer', 'salesperson'],
+            'master' => ['item', 'item_category', 'brand', 'unit', 'department', 'bank', 'supplier', 'customer_group', 'customer', 'salesperson', 'stock_card'],
             'settings' => ['user', 'role', 'company', 'general', 'numbering'],
-            'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],  
-            'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer'],
-        ];
+            'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],
+            'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],        ];
     }
 
     public static function all(): array

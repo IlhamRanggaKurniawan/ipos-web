@@ -3,6 +3,7 @@
 use App\Domain\Master\Http\Controllers\MasterEntityController;
 use App\Domain\Master\Http\Controllers\ItemController;
 use App\Domain\Accounting\Http\Controllers\AccountController;
+use App\Domain\Inventory\Http\Controllers\StockReportController;
 use App\Domain\Accounting\Http\Controllers\AccountSettingController;
 use App\Domain\Settings\Http\Controllers\CompanyProfileController;
 use App\Domain\Settings\Http\Controllers\GeneralSettingsController;
@@ -96,6 +97,12 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
             Route::put('{id}', [StockDocumentController::class, 'update'])->whereNumber('id')->name('update');
             Route::delete('{id}', [StockDocumentController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
+});
+
+Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
+    Route::get('stock-card', [StockReportController::class, 'card'])->name('stock-card.index');
+    Route::get('stock-minimum', [StockReportController::class, 'minimum'])->name('stock-minimum.index');
+    Route::get('stock-mutation', [StockReportController::class, 'mutation'])->name('stock-mutation.index');
 });
 
 require __DIR__.'/auth.php';

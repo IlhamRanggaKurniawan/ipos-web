@@ -24,6 +24,18 @@ final class InventoryMenu
             }
         }
 
+        if (Gate::allows('master.stock_card.view')) {
+            $tabs[] = ['slug' => 'stock-card', 'title' => 'Kartu Stok', 'href' => route('inventory.stock-card.index')];
+        }
+
+        if (Gate::allows('inventory.stock_minimum.view')) {
+            $tabs[] = ['slug' => 'stock-minimum', 'title' => 'Stok Minimum', 'href' => route('inventory.stock-minimum.index')];
+        }
+
+        if (Gate::allows('inventory.stock_mutation.view')) {
+            $tabs[] = ['slug' => 'stock-mutation', 'title' => 'Mutasi Stok', 'href' => route('inventory.stock-mutation.index')];
+        }
+
         return $tabs;
     }
 }

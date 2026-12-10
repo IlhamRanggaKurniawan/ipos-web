@@ -193,3 +193,32 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: item keluar melebihi stok ditolak tanpa menaikkan nomor, pembatalan item masuk yang sudah terpakai ditolak, transfer mempertahankan nilai stok, opname lebih/kurang/sama, satuan dus.
+
+## [007] 2026-12-09 - Persediaan 5C: Kartu Stok, Stok Minimum, Mutasi Stok
+
+### Perubahan
+- Kartu Stok: pilih item, gudang (atau semua), rentang tanggal; saldo awal, saldo berjalan (jumlah dan nilai), nomor dokumen sumber, penanda pembatalan; dibatasi 2.000 baris.
+- Stok Minimum (BR-18): mode total semua gudang atau per gudang, menampilkan stok, minimum, dan kekurangan.
+- Mutasi Stok: awal, masuk, keluar, akhir per item untuk periode dan gudang terpilih, dengan kontrol jumlah seluruh pergerakan terhadap stock_balances.
+- Kelas query (StockCardQuery, StockMinimumQuery, StockMutationQuery, SourceDocuments) dipisah dari controller agar dipakai ulang oleh ekspor laporan di Tahap 10. Komponen Pagination bersama.
+
+### Berkas
+- Ditambah: app/Domain/Inventory/Reports/{SourceDocuments,StockCardQuery,StockMinimumQuery,StockMutationQuery}.php, app/Domain/Inventory/Http/Controllers/StockReportController.php, resources/js/Components/Pagination.tsx, resources/js/Pages/Inventory/Reports/{StockCard,StockMinimum,StockMutation}.tsx
+- Diubah: app/Domain/Settings/Actions/PermissionRegistry.php, app/Domain/Inventory/InventoryMenu.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php
+- Dihapus: -
+
+### Database
+- Tidak ada migrasi.
+
+### Aturan bisnis dan konfigurasi
+- BR-18, BR-01 (stok dalam satuan dasar). Izin baru: master.stock_card.*, inventory.stock_minimum.*, inventory.stock_mutation.* (sinkron lewat app:sync-companies).
+- "Kontrol mutasi" tidak didefinisikan dokumen; ditafsirkan sebagai pemeriksaan integritas buku stok terhadap saldo [VERIFIKASI]. Stok minimum per gudang hanya untuk gudang yang punya baris saldo [VERIFIKASI].
+- Label dokumen sumber di kartu stok akan menambah pembelian/penjualan di Tahap 6-7.
+- Ditunda: ekspor PDF/Excel dan cetak laporan (Tahap 10). Persediaan P1 selesai di tahap ini.
+
+### Langkah menjalankan
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: saldo akhir kartu stok = posisi stok, saldo awal setelah menggeser tanggal, mode stok minimum, kontrol mutasi (uji dengan mengubah saldo lewat tinker lalu mengembalikan).
