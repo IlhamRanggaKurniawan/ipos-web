@@ -11,6 +11,8 @@ final class DocumentTypes
         'stock_adjustment_out' => 'Item Keluar',
         'stock_opname' => 'Stok Opname',
         'stock_transfer' => 'Transfer Gudang',
+        'purchase' => 'Pembelian',
+        'purchase_return' => 'Retur Beli',
     ];
 
     public static function keys(): array

@@ -48,6 +48,11 @@ export default function Authenticated({
                                         Persediaan
                                     </NavLink>
                                 )}
+                                {nav?.purchasing && (
+                                    <NavLink href={route('purchasing.documents.index', 'purchases')} active={route().current('purchasing.*')}>
+                                        Pembelian
+                                    </NavLink>
+                                )}
                             </div>
                         </div>
 

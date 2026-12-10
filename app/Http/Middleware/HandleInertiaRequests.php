@@ -49,8 +49,10 @@ class HandleInertiaRequests extends Middleware
                 'inventory' => Gate::any([
                     'inventory.stock_position.view', 'inventory.opening_stock.view', 'inventory.adjustment_in.view',
                     'inventory.adjustment_out.view', 'inventory.opname.view', 'inventory.transfer.view',
-                    'master.stock_card.view', 'inventory.stock_minimum.view', 'inventory.stock_mutation.view'
-                ]),            ] : null,
+                    'master.stock_card.view', 'inventory.stock_minimum.view', 'inventory.stock_mutation.view',
+                ]),
+                'purchasing' => Gate::any(['purchasing.purchase.view', 'purchasing.purchase_return.view']),
+            ] : null,
         ];
     }
 }

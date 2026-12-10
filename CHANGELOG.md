@@ -222,3 +222,35 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: saldo akhir kartu stok = posisi stok, saldo awal setelah menggeser tanggal, mode stok minimum, kontrol mutasi (uji dengan mengubah saldo lewat tinker lalu mengembalikan).
+
+## [008] 2026-12-10 - Pembelian 6A: pembelian, retur beli, dan hutang (tanpa PPN)
+
+### Perubahan
+- Pembelian: stok masuk FIFO per baris (satuan + konversi, BR-01), diskon bertingkat d1+d2+d3 dan potongan faktur (BR-03, pembulatan setengah ke atas), metode tunai/kredit/kartu debit/kartu kredit dengan bank (BR-08), jatuh tempo tanggal + N hari. Jurnal Persediaan lawan Kas/Bank/Hutang. Baris payables dibuat untuk pembelian kredit.
+- Ubah/batalkan pembelian ditolak bila barangnya sudah terpakai (BR-06), hutangnya sudah dibayar/diretur, atau sudah memiliki retur.
+- Retur beli: stok keluar dari lapisan pembelian asal lebih dulu, sisanya FIFO (BR-07); ditolak bila stok tidak cukup (BR-06); jumlah retur dibatasi per baris pembelian. Pengembalian via kas, bank, atau potong hutang (pembelian kredit asal, tidak melebihi sisa hutang).
+- PaymentMethods (BR-08) dan PurchaseCalculator sebagai komponen bersama; StockDocumentLines mendukung baris item sama dan membawa input asli.
+- PPN tidak diimplementasikan atas permintaan pengguna: tanpa kolom tax, tanpa jurnal PPN Masukan; kunci setting vat_in/vat_out tetap ada tetapi tidak dipakai.
+
+### Berkas
+- Ditambah: app/Domain/Accounting/PaymentMethods.php, app/Domain/Purchasing/{PurchaseCalculator,PurchasingMenu}.php, app/Domain/Purchasing/Models/{Purchase,PurchaseLine,Payable,PurchaseReturn,PurchaseReturnLine}.php, app/Domain/Purchasing/Actions/{PostPurchase,PostPurchaseReturn,ProvisionPurchasing}.php, app/Domain/Purchasing/Http/Controllers/PurchaseDocumentController.php, resources/js/Pages/Purchasing/{Documents/Index,Purchases/Form,Returns/Form}.tsx, 1 migrasi
+- Diubah: app/Domain/Inventory/StockDocumentLines.php, app/Domain/Inventory/Reports/SourceDocuments.php, app/Domain/Settings/{DocumentTypes.php,Actions/PermissionRegistry.php,Actions/ProvisionCompany.php}, app/Console/Commands/SyncCompanies.php, app/Domain/Master/Models/{Supplier,Bank}.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_150001_create_purchasing_tables (rollback: ya)
+- Tabel: purchases, purchase_lines, payables, purchase_returns, purchase_return_lines. CHECK untuk metode bayar, jatuh tempo wajib untuk kredit, bank wajib untuk kartu, potong hutang wajib punya pembelian asal, paid + returned <= amount.
+- Di luar kamus data: payables.returned; purchase_return_lines.purchase_line_id; kolom tax dihilangkan (permintaan pengguna).
+
+### Aturan bisnis dan konfigurasi
+- BR-01, BR-03 (tanpa pajak), BR-05, BR-06, BR-07, BR-08, BR-11 (penghitung purchase=BL, purchase_return=RB), BR-13.
+- Pembulatan uang memakai min(digit desimal, 2) karena kolom uang 2 desimal [VERIFIKASI]. Potongan faktur dialokasikan proporsional ke biaya stok; akun purchase_discount tidak dipakai. Nilai retur = HPP barang yang dikeluarkan. Potong hutang hanya untuk pembelian kredit yang menjadi asal retur [VERIFIKASI].
+- Ditunda: pembayaran hutang, riwayat harga beli, daftar hutang (6B); pesanan beli dan DP (P2); periode tertutup (BR-12, Tahap 9); cetak faktur (Tahap 10).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: total diskon bertingkat 83.790, konversi dus, jurnal dan hutang pembelian kredit, pembatalan pembelian yang barangnya terpakai ditolak, retur memakai lapisan pembelian asal (10.200), batas retur, potong hutang.

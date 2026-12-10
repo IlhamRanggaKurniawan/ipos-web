@@ -25,7 +25,9 @@ final class PermissionRegistry
             'master' => ['item', 'item_category', 'brand', 'unit', 'department', 'bank', 'supplier', 'customer_group', 'customer', 'salesperson', 'stock_card'],
             'settings' => ['user', 'role', 'company', 'general', 'numbering'],
             'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],
-            'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],        ];
+            'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],
+            'purchasing' => ['purchase', 'purchase_return', 'payable_payment', 'payable'],
+        ];
     }
 
     public static function all(): array

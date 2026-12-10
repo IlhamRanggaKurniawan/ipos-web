@@ -11,6 +11,7 @@ use App\Domain\Settings\Http\Controllers\NumberingController;
 use App\Domain\Inventory\Http\Controllers\OpeningStockController;
 use App\Domain\Inventory\Http\Controllers\StockPositionController;
 use App\Domain\Inventory\Http\Controllers\StockDocumentController;
+use App\Domain\Purchasing\Http\Controllers\PurchaseDocumentController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -103,6 +104,22 @@ Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(functi
     Route::get('stock-card', [StockReportController::class, 'card'])->name('stock-card.index');
     Route::get('stock-minimum', [StockReportController::class, 'minimum'])->name('stock-minimum.index');
     Route::get('stock-mutation', [StockReportController::class, 'mutation'])->name('stock-mutation.index');
+});
+
+Route::middleware('auth')->prefix('purchasing')->name('purchasing.')->group(function () {
+    Route::get('supplier-purchases', [PurchaseDocumentController::class, 'supplierPurchases'])->name('supplier-purchases');
+    Route::get('purchase-lines', [PurchaseDocumentController::class, 'purchaseLines'])->name('purchase-lines');
+
+    Route::prefix('documents/{kind}')->name('documents.')
+        ->where(['kind' => 'purchases|returns'])
+        ->group(function () {
+            Route::get('/', [PurchaseDocumentController::class, 'index'])->name('index');
+            Route::get('create', [PurchaseDocumentController::class, 'create'])->name('create');
+            Route::post('/', [PurchaseDocumentController::class, 'store'])->name('store');
+            Route::get('{id}/edit', [PurchaseDocumentController::class, 'edit'])->whereNumber('id')->name('edit');
+            Route::put('{id}', [PurchaseDocumentController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete('{id}', [PurchaseDocumentController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        });
 });
 
 require __DIR__.'/auth.php';

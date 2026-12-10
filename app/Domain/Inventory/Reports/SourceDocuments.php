@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inventory\Reports;
 
+use App\Domain\Inventory\Models\StockMovement;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -14,10 +15,12 @@ final class SourceDocuments
         'stock_adjustment' => ['Item masuk/keluar', 'stock_adjustments'],
         'stock_opname' => ['Stok opname', 'stock_opnames'],
         'stock_transfer' => ['Transfer gudang', 'stock_transfers'],
+        'purchase' => ['Pembelian', 'purchases'],
+        'purchase_return' => ['Retur beli', 'purchase_returns'],
     ];
 
     /**
-     * @param Collection<int, \App\Domain\Inventory\Models\StockMovement> $movements
+     * @param  Collection<int, StockMovement>  $movements
      * @return array<string, string> "type:id" => label
      */
     public static function labels(Collection $movements): array
