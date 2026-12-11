@@ -3,15 +3,14 @@
 namespace App\Domain\Sales\Http\Controllers;
 
 use App\Domain\Accounting\PaymentMethods;
-use App\Domain\Master\Actions\ResolveSellPrice;
 use App\Domain\Master\Models\Bank;
 use App\Domain\Master\Models\Customer;
-use App\Domain\Master\Models\CustomerGroup;
 use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemUnit;
 use App\Domain\Sales\Actions\PostSale;
 use App\Domain\Sales\Models\Sale;
+use App\Domain\Sales\Quote;
 use App\Domain\Sales\SalesMenu;
 use App\Domain\Settings\GeneralSettings;
 use App\Http\Controllers\Controller;
@@ -116,17 +115,9 @@ class SaleController extends Controller
         ]);
 
         $item = Item::query()->findOrFail($data['item_id']);
-        $groupId = ! empty($data['customer_id']) ? Customer::query()->whereKey($data['customer_id'])->value('group_id') : null;
-        $level = (int) ($groupId ? CustomerGroup::query()->whereKey($groupId)->value('level') : 1) ?: 1;
+        $customerId = ! empty($data['customer_id']) ? (int) $data['customer_id'] : null;
 
-        $price = app(ResolveSellPrice::class)->handle($item, (int) $data['unit_id'], (string) $data['qty'], $level);
-
-        return response()->json([
-            'price' => Decimal::trim($price),
-            'disc1' => Decimal::trim($item->disc1),
-            'disc2' => Decimal::trim($item->disc2),
-            'disc3' => Decimal::trim($item->disc3),
-        ]);
+        return response()->json(Quote::for($item, (int) $data['unit_id'], (string) $data['qty'], $customerId));
     }
 
     private function rules(): array
@@ -204,4 +195,4 @@ class SaleController extends Controller
             ])->values()->all(),
         ];
     }
-}   
+}

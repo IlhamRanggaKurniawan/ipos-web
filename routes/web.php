@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Sales\Http\Controllers\PosController;
 use App\Domain\Master\Http\Controllers\MasterEntityController;
 use App\Domain\Master\Http\Controllers\ItemController;
 use App\Domain\Accounting\Http\Controllers\AccountController;
@@ -150,6 +151,20 @@ Route::middleware('auth')->prefix('sales')->name('sales.')->group(function () {
         Route::put('{id}', [SaleController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('{id}', [SaleController::class, 'destroy'])->whereNumber('id')->name('destroy');
     });
+});
+
+Route::middleware('auth')->prefix('sales/pos')->name('sales.pos.')->group(function () {
+    Route::get('/', [PosController::class, 'index'])->name('index');
+    Route::get('scan', [PosController::class, 'scan'])->name('scan');
+    Route::post('preview', [PosController::class, 'preview'])->name('preview');
+    Route::post('checkout', [PosController::class, 'checkout'])->name('checkout');
+    Route::get('history', [PosController::class, 'history'])->name('history');
+    Route::get('sales/{id}/receipt', [PosController::class, 'receipt'])->whereNumber('id')->name('receipt');
+    Route::delete('sales/{id}', [PosController::class, 'cancel'])->whereNumber('id')->name('cancel');
+    Route::get('held', [PosController::class, 'held'])->name('held');
+    Route::post('held', [PosController::class, 'hold'])->name('hold');
+    Route::post('held/{id}/resume', [PosController::class, 'resume'])->whereNumber('id')->name('resume');
+    Route::delete('held/{id}', [PosController::class, 'discard'])->whereNumber('id')->name('discard');
 });
 
 require __DIR__.'/auth.php';

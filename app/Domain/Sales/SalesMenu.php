@@ -10,8 +10,9 @@ final class SalesMenu
     {
         $tabs = [];
 
-        if (Gate::allows('sales.sale.view')) {
-            $tabs[] = ['slug' => 'sales', 'title' => 'Penjualan', 'href' => route('sales.documents.index')];
+        if (Gate::allows('sales.pos.view')) {
+            $tabs[] = ['slug' => 'pos', 'title' => 'Kasir', 'href' => route('sales.pos.index')];
+            $tabs[] = ['slug' => 'pos-history', 'title' => 'Riwayat Kasir', 'href' => route('sales.pos.history')];
         }
 
         return $tabs;

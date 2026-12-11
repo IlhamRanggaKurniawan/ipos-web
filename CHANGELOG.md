@@ -316,3 +316,34 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: FIFO 25.050 dan 76.050 lalu penolakan stok 0, diskon 10+5+2 menjadi 83.790, jual 1,5 dus keluar 60 pcs, mode harga dan fallback level 1, pembayaran campuran, kredit dan batas kredit, rakitan, jasa, ubah/batalkan.
+
+## [011] 2026-12-10 - Penjualan 7B: kasir (POS)
+
+### Perubahan
+- Layar kasir penuh: fokus ke kolom kode/barcode (barcode tepat, lalu kode item, lalu pencarian nama), F5 tunda, F8 bayar, pembayaran campuran dengan kembalian, struk 58/80 mm lewat CSS print.
+- Keranjang tertunda disimpan di tabel pos_held_carts dengan keterangan dan dapat dilanjutkan; lanjutkan = ambil dan hapus dalam satu transaksi (BR-17).
+- Harga dan diskon kasir selalu dihitung server (browser hanya mengirim item, satuan, jumlah); total pembayaran berasal dari endpoint pratinjau server (BR-03).
+- Checkout memakai PostSale (source=pos): stok FIFO, jurnal penjualan dan HPP, kunci baris untuk dua kasir bersamaan (BR-06). Penomoran kasir terpisah pos_sale (KS, BR-11).
+- Riwayat Kasir: cetak ulang struk dan pembatalan (izin sales.pos.delete).
+- Quote (harga dan diskon bawaan) diekstrak dan dipakai bersama layar penjualan.
+
+### Berkas
+- Ditambah: app/Domain/Sales/Quote.php, app/Domain/Sales/Models/PosHeldCart.php, app/Domain/Sales/Http/Controllers/PosController.php, resources/js/Components/Receipt.tsx, resources/js/Pages/Sales/Pos/{Index,History}.tsx, 1 migrasi
+- Diubah: app/Domain/Sales/{SalesMenu.php,Actions/PostSale.php,Actions/ProvisionSales.php,Http/Controllers/SaleController.php}, app/Domain/Settings/DocumentTypes.php, routes/web.php, .env (APP_TIMEZONE)
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_180001_create_pos_held_carts_table (rollback: ya)
+
+### Aturan bisnis dan konfigurasi
+- BR-02, BR-03, BR-05, BR-06, BR-08, BR-11, BR-13, BR-17.
+- Tanggal penjualan kasir dari server; atur APP_TIMEZONE sesuai zona waktu toko. Gudang kasir dipilih di layar dan diingat browser (hanya departemen bertanda toko). Keranjang tertunda terlihat oleh semua kasir perusahaan.
+- Ditunda: retur jual, pembayaran piutang, piutang beredar, riwayat harga jual (7C); ESC/POS dan customer display (P3); periode tertutup (BR-12, Tahap 9).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: scan dan penggabungan baris, bayar tunai dengan kembalian dan campuran, struk 58/80, nomor KS, tunda dan lanjutkan, penolakan stok habis tanpa menyimpan apa pun, uji dua kasir dengan penahan kunci, akses Kasir tidak bisa membuka Akuntansi (403), cetak ulang dan batal dari Riwayat Kasir.

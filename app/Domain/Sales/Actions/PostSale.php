@@ -62,7 +62,7 @@ final class PostSale
                 $this->assertCredit($customer, $credit);
             }
 
-            $doc ??= new Sale();
+            $doc ??= new Sale;
             $doc->fill([
                 'date' => $data['date'],
                 'source' => $source,
@@ -81,7 +81,8 @@ final class PostSale
             $doc->due_date = bccomp($credit, '0', 2) > 0 ? $doc->date->copy()->addDays($days)->toDateString() : null;
 
             if (! $doc->exists) {
-                $doc->number = $this->numbers->handle('sale', $deptId, $data['date']);
+                $docType = $source === 'pos' ? 'pos_sale' : 'sale';
+                $doc->number = $this->numbers->handle($docType, $deptId, $data['date']);
             }
 
             $doc->save();
