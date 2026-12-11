@@ -14,6 +14,7 @@ use App\Domain\Purchasing\Http\Controllers\PayablePaymentController;
 use App\Domain\Purchasing\Http\Controllers\PayableReportController;
 use App\Domain\Inventory\Http\Controllers\StockDocumentController;
 use App\Domain\Purchasing\Http\Controllers\PurchaseDocumentController;
+use App\Domain\Sales\Http\Controllers\SaleController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -136,6 +137,19 @@ Route::middleware('auth')->prefix('purchasing')->name('purchasing.')->group(func
 
     Route::get('payables', [PayableReportController::class, 'outstanding'])->name('payables.index');
     Route::get('price-history', [PayableReportController::class, 'priceHistory'])->name('price-history.index');
+});
+
+Route::middleware('auth')->prefix('sales')->name('sales.')->group(function () {
+    Route::get('quote', [SaleController::class, 'quote'])->name('quote');
+
+    Route::prefix('documents')->name('documents.')->group(function () {
+        Route::get('/', [SaleController::class, 'index'])->name('index');
+        Route::get('create', [SaleController::class, 'create'])->name('create');
+        Route::post('/', [SaleController::class, 'store'])->name('store');
+        Route::get('{id}/edit', [SaleController::class, 'edit'])->whereNumber('id')->name('edit');
+        Route::put('{id}', [SaleController::class, 'update'])->whereNumber('id')->name('update');
+        Route::delete('{id}', [SaleController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
 });
 
 require __DIR__.'/auth.php';

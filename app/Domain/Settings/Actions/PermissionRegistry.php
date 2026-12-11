@@ -14,8 +14,7 @@ final class PermissionRegistry
         'Staf Penjualan' => ['master.*.view', 'sales.*.view', 'sales.*.create', 'sales.*.update'],
         'Staf Pembelian' => ['master.*.view', 'purchasing.*.view', 'purchasing.*.create', 'purchasing.*.update'],
         'Staf Gudang' => ['master.*.view', 'inventory.*.view', 'inventory.*.create', 'inventory.*.update'],
-        'Akuntan' => ['master.*.view', 'accounting.*', 'process.*', 'report.*', 'purchasing.payable.view', 'purchasing.payable_payment.view'],        
-        'Pemilik' => ['report.*.view'],
+'Akuntan' => ['master.*.view', 'accounting.*', 'process.*', 'report.*', 'purchasing.payable.view', 'purchasing.payable_payment.view', 'sales.receivable.view', 'sales.receivable_payment.view'],        'Pemilik' => ['report.*.view'],
     ];
 
     /** modul => daftar form. Tahap berikutnya menambah modul di sini. */
@@ -27,6 +26,7 @@ final class PermissionRegistry
             'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],
             'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],
             'purchasing' => ['purchase', 'purchase_return', 'payable_payment', 'payable', 'price_history'],
+            'sales' => ['sale', 'sale_return', 'receivable_payment', 'receivable', 'price_history', 'pos'],
         ];
     }
 

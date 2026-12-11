@@ -14,6 +14,7 @@ final class DocumentTypes
         'purchase' => 'Pembelian',
         'purchase_return' => 'Retur Beli',
         'payable_payment' => 'Pembayaran Hutang',
+        'sale' => 'Penjualan',
     ];
 
     public static function keys(): array

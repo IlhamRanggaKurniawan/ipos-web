@@ -3,6 +3,8 @@
 namespace App\Domain\Master\Models;
 
 use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Purchasing\Models\PurchaseLine;
+use App\Domain\Sales\Models\SaleLine;
 use App\Support\Models\TenantModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -72,6 +74,7 @@ class Item extends TenantModel
     public function isInUse(): bool
     {
         return ItemAssemblyComponent::query()->where('component_item_id', $this->id)->whereHas('assembly')->exists()
-            || StockMovement::query()->where('item_id', $this->id)->exists();
+            || StockMovement::query()->where('item_id', $this->id)->exists() || SaleLine::query()->where('item_id', $this->id)->exists()
+            || PurchaseLine::query()->where('item_id', $this->id)->exists();
     }
 }

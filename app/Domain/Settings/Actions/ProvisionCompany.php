@@ -24,6 +24,7 @@ final class ProvisionCompany
             app(\App\Domain\Accounting\Actions\ProvisionAccounting::class)->handle();
             app(\App\Domain\Inventory\Actions\ProvisionInventory::class)->handle();
             app(\App\Domain\Purchasing\Actions\ProvisionPurchasing::class)->handle();
+            app(\App\Domain\Sales\Actions\ProvisionSales::class)->handle();
         });
     }
 }

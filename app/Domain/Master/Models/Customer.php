@@ -16,6 +16,6 @@ class Customer extends TenantModel
 
     public function isInUse(): bool
     {
-        return (int) Setting::get('default_customer_id') === $this->id;
+        return (int) Setting::get('default_customer_id') === $this->id || \App\Domain\Sales\Models\Sale::withTrashed()->where('customer_id', $this->id)->exists();
     }
 }

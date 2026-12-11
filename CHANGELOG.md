@@ -284,3 +284,35 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: bayar sebagian, kelebihan bayar ditolak, beberapa faktur sekaligus, ubah/batal pembayaran, pembatalan pembelian setelah dibayar ditolak, total umur = total per faktur.
+
+## [010] 2026-12-10 - Penjualan 7A: penjualan back office (tanpa PPN)
+
+### Perubahan
+- Penjualan back office: harga otomatis per mode harga dan level pelanggan (BR-02, dapat diubah manual), diskon bertingkat, potongan baris, dan potongan faktur (BR-03), satuan dan konversi (BR-01), pembayaran campuran tunai/kartu/kredit (BR-08).
+- Stok keluar FIFO per baris; rakitan mengeluarkan komponen; jasa dan non-inventory tanpa stok (BR-04). Ditolak bila stok kurang tanpa menyimpan apa pun (BR-06). Permintaan stok diurutkan per item (anti-deadlock).
+- Jurnal penjualan bruto (Penjualan kredit, Diskon Penjualan debit, Kas/Bank/Piutang debit) dan jurnal HPP terpisah (BR-13). Piutang dibuat untuk bagian kredit dengan jatuh tempo; penjualan kredit hanya untuk pelanggan terdaftar dan dalam batas kredit.
+- Ubah/batalkan penjualan membalik stok dan jurnal; ditolak bila piutangnya sudah dibayar atau diretur.
+- PPN tidak diimplementasikan atas permintaan pengguna (tanpa kolom tax dan jurnal PPN Keluaran).
+
+### Berkas
+- Ditambah: app/Domain/Sales/{SaleLines,SaleCalculator,SalesMenu}.php, app/Domain/Sales/Models/{Sale,SaleLine,SalePayment,Receivable}.php, app/Domain/Sales/Actions/{PostSale,ProvisionSales}.php, app/Domain/Sales/Http/Controllers/SaleController.php, resources/js/Pages/Sales/Sales/{Index,Form}.tsx, 1 migrasi
+- Diubah: app/Domain/Settings/{DocumentTypes.php,Actions/PermissionRegistry.php,Actions/ProvisionCompany.php}, app/Domain/Inventory/Reports/SourceDocuments.php, app/Console/Commands/SyncCompanies.php, app/Domain/Master/Models/{Customer,Bank,Item}.php, app/Http/Middleware/HandleInertiaRequests.php, routes/web.php, resources/js/Layouts/AuthenticatedLayout.tsx
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_170001_create_sales_tables (rollback: ya)
+- Tabel: sales, sale_lines, sale_payments, receivables. CHECK untuk sumber, nilai tidak negatif, metode bayar, bank wajib untuk kartu, paid + returned <= amount.
+- Di luar kamus data: sales.gross_total dan sales.subtotal; kolom tax dihilangkan; sale_salespersons ditunda (P2).
+
+### Aturan bisnis dan konfigurasi
+- BR-01, BR-02, BR-03 (tanpa pajak), BR-04, BR-05, BR-06, BR-08, BR-11 (penghitung sale=PJ), BR-13.
+- Pembulatan uang memakai min(digit desimal, 2). Batas kredit 0 berarti tanpa batas [VERIFIKASI]. Total pembayaran harus sama dengan total penjualan; kembalian ditangani di kasir (7B).
+- Ditunda: kasir hold/pending (7B); retur jual, pembayaran piutang, piutang beredar, riwayat harga jual (7C); multi sales, point pelanggan, pesanan/DP (P2); periode tertutup (BR-12, Tahap 9).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: FIFO 25.050 dan 76.050 lalu penolakan stok 0, diskon 10+5+2 menjadi 83.790, jual 1,5 dus keluar 60 pcs, mode harga dan fallback level 1, pembayaran campuran, kredit dan batas kredit, rakitan, jasa, ubah/batalkan.

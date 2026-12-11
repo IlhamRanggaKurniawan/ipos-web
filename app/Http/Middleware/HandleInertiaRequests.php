@@ -6,6 +6,7 @@ use App\Domain\Accounting\AccountingMenu;
 use App\Domain\Inventory\InventoryMenu;
 use App\Domain\Master\MasterEntities;
 use App\Domain\Purchasing\PurchasingMenu;
+use App\Domain\Sales\SalesMenu;
 use App\Domain\Settings\SettingsMenu;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -52,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                 'inventory' => InventoryMenu::tabs()[0]['href'] ?? null,
                 'purchasing' => PurchasingMenu::tabs()[0]['href'] ?? null,
                 'settings' => SettingsMenu::tabs()[0]['href'] ?? null,
+                'sales' => SalesMenu::tabs()[0]['href'] ?? null,
             ] : null,
         ];
     }

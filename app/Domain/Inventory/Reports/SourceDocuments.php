@@ -17,6 +17,7 @@ final class SourceDocuments
         'stock_transfer' => ['Transfer gudang', 'stock_transfers'],
         'purchase' => ['Pembelian', 'purchases'],
         'purchase_return' => ['Retur beli', 'purchase_returns'],
+        'sale' => ['Penjualan', 'sales'],
     ];
 
     /**
