@@ -347,3 +347,35 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: scan dan penggabungan baris, bayar tunai dengan kembalian dan campuran, struk 58/80, nomor KS, tunda dan lanjutkan, penolakan stok habis tanpa menyimpan apa pun, uji dua kasir dengan penahan kunci, akses Kasir tidak bisa membuka Akuntansi (403), cetak ulang dan batal dari Riwayat Kasir.
+
+## [012] 2026-12-10 - Penjualan 7C: retur jual, pembayaran piutang, piutang beredar, riwayat harga jual
+
+### Perubahan
+- Retur jual (BR-07): stok kembali sebagai lapisan baru dengan HPP dari pergerakan penjualan asal (rakitan mengembalikan komponen); nilai pengembalian = porsi nilai bersih baris (termasuk porsi potongan faktur), retur terakhir mengambil sisa persis. Pengembalian via kas, bank, atau potong piutang (penjualan kredit, tidak melebihi sisa piutang). Jurnal Retur Penjualan lawan Kas/Bank/Piutang dan Persediaan lawan HPP.
+- Pembayaran piutang (BR-08): alokasi ke beberapa faktur, boleh sebagian, kelebihan bayar ditolak, tunai atau kartu dengan bank, jurnal Kas/Bank lawan Piutang; ubah dan batalkan mengembalikan piutang.
+- Piutang Beredar per faktur dan umur per pelanggan; Riwayat Harga Jual per item dan pelanggan dengan harga efektif per satuan dasar.
+- Guard: penjualan yang sudah diretur tidak bisa diubah/dibatalkan; retur yang barangnya sudah terjual lagi tidak bisa dibatalkan (BR-06).
+- Daftar dokumen penjualan generik (Retur Jual, Pembayaran Piutang) dan Decimal::money untuk tampilan.
+
+### Berkas
+- Ditambah: app/Domain/Sales/Models/{SaleReturn,SaleReturnLine,ReceivablePayment,ReceivablePaymentAllocation}.php, app/Domain/Sales/Actions/{PostSaleReturn,PostReceivablePayment}.php, app/Domain/Sales/Http/Controllers/{SaleReturnController,ReceivablePaymentController,ReceivableReportController}.php, resources/js/Pages/Sales/{Documents/Index,Returns/Form,Payments/Form,Reports/Outstanding,Reports/PriceHistory}.tsx, 1 migrasi
+- Diubah: app/Domain/Sales/{SalesMenu.php,Actions/PostSale.php,Actions/ProvisionSales.php}, app/Domain/Settings/DocumentTypes.php, app/Domain/Inventory/Reports/SourceDocuments.php, app/Domain/Master/Models/{Customer,Bank}.php, app/Support/Decimal.php, routes/web.php
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_190001_create_sale_return_and_receipt_tables (rollback: ya)
+- Tabel: sale_returns, sale_return_lines, receivable_payments, receivable_payment_allocations. CHECK untuk metode pengembalian/pembayaran, bank wajib, jumlah > 0, alokasi > 0; receivables CHECK paid + returned <= amount sebagai pengaman kelebihan bayar.
+
+### Aturan bisnis dan konfigurasi
+- BR-05, BR-06, BR-07, BR-08, BR-11 (penghitung sale_return=RJ, receivable_payment=BP), BR-13.
+- Retur wajib mengacu ke penjualan dan baris asal; satuan retur sama dengan satuan baris penjualan [VERIFIKASI]. Retur sebagian rakitan membulatkan jumlah komponen ke 4 desimal.
+- Umur piutang dari sisa saat ini; "per tanggal" hanya menggeser hari lewat jatuh tempo [VERIFIKASI].
+- Ditunda: saldo awal piutang/hutang dan kas/jurnal manual (Tahap 8); periode tertutup (BR-12, Tahap 9); ekspor/cetak (Tahap 10); komisi sales, point, pesanan/DP (P2).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: retur sebagian dengan HPP asal, sisa persis, nilai retur penjualan berdiskon, potong piutang, guard penjualan dan retur, rakitan dan jasa, pembayaran piutang sebagian/multi-faktur/kelebihan bayar, total aging = total per faktur.

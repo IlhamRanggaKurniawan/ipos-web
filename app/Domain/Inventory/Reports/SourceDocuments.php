@@ -18,6 +18,7 @@ final class SourceDocuments
         'purchase' => ['Pembelian', 'purchases'],
         'purchase_return' => ['Retur beli', 'purchase_returns'],
         'sale' => ['Penjualan', 'sales'],
+        'sale_return' => ['Retur jual', 'sale_returns'],
     ];
 
     /**

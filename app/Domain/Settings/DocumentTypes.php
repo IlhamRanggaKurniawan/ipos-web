@@ -16,6 +16,8 @@ final class DocumentTypes
         'payable_payment' => 'Pembayaran Hutang',
         'sale' => 'Penjualan',
         'pos_sale' => 'Penjualan Kasir',
+        'sale_return' => 'Retur Jual',
+        'receivable_payment' => 'Pembayaran Piutang',
     ];
 
     public static function keys(): array

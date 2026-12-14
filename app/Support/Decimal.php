@@ -29,4 +29,11 @@ final class Decimal
 
         return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
     }
+
+    public static function money(string $value): string
+    {
+        $formatted = number_format((float) $value, 2, ',', '.');
+
+        return str_ends_with($formatted, ',00') ? substr($formatted, 0, -3) : $formatted;
+    }
 }

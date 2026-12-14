@@ -15,6 +15,7 @@ use App\Domain\Master\Models\ItemAssemblyComponent;
 use App\Domain\Master\Models\ItemUnit;
 use App\Domain\Sales\Models\Receivable;
 use App\Domain\Sales\Models\Sale;
+use App\Domain\Sales\Models\SaleReturn;
 use App\Domain\Sales\SaleCalculator;
 use App\Domain\Sales\SaleLines;
 use App\Domain\Settings\Actions\NextDocumentNumber;
@@ -144,6 +145,10 @@ final class PostSale
 
         if ($receivable && (bccomp($receivable->paid, '0', 2) > 0 || bccomp($receivable->returned, '0', 2) > 0)) {
             StockLedger::fail('Piutang penjualan ini sudah dibayar atau dipotong retur; batalkan pembayaran/retur tersebut terlebih dahulu.', 'sale');
+        }
+
+        if (SaleReturn::query()->where('sale_id', $doc->id)->exists()) {
+            StockLedger::fail('Penjualan ini sudah memiliki retur jual; batalkan retur terlebih dahulu.', 'sale');
         }
 
         $this->unpost->handle('sale', $doc->id);

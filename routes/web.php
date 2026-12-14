@@ -16,6 +16,9 @@ use App\Domain\Purchasing\Http\Controllers\PayableReportController;
 use App\Domain\Inventory\Http\Controllers\StockDocumentController;
 use App\Domain\Purchasing\Http\Controllers\PurchaseDocumentController;
 use App\Domain\Sales\Http\Controllers\SaleController;
+use App\Domain\Sales\Http\Controllers\ReceivablePaymentController;
+use App\Domain\Sales\Http\Controllers\ReceivableReportController;
+use App\Domain\Sales\Http\Controllers\SaleReturnController;
 use App\Domain\Master\MasterEntities;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
@@ -165,6 +168,28 @@ Route::middleware('auth')->prefix('sales/pos')->name('sales.pos.')->group(functi
     Route::post('held', [PosController::class, 'hold'])->name('hold');
     Route::post('held/{id}/resume', [PosController::class, 'resume'])->whereNumber('id')->name('resume');
     Route::delete('held/{id}', [PosController::class, 'discard'])->whereNumber('id')->name('discard');
+});
+
+Route::middleware('auth')->prefix('sales')->name('sales.')->group(function () {
+    Route::get('returns/customer-sales', [SaleReturnController::class, 'customerSales'])->name('returns.customer-sales');
+    Route::get('returns/sale-lines', [SaleReturnController::class, 'saleLines'])->name('returns.sale-lines');
+    Route::get('returns', [SaleReturnController::class, 'index'])->name('returns.index');
+    Route::get('returns/create', [SaleReturnController::class, 'create'])->name('returns.create');
+    Route::post('returns', [SaleReturnController::class, 'store'])->name('returns.store');
+    Route::get('returns/{id}/edit', [SaleReturnController::class, 'edit'])->whereNumber('id')->name('returns.edit');
+    Route::put('returns/{id}', [SaleReturnController::class, 'update'])->whereNumber('id')->name('returns.update');
+    Route::delete('returns/{id}', [SaleReturnController::class, 'destroy'])->whereNumber('id')->name('returns.destroy');
+
+    Route::get('receipts/receivables', [ReceivablePaymentController::class, 'receivables'])->name('receipts.receivables');
+    Route::get('receipts', [ReceivablePaymentController::class, 'index'])->name('receipts.index');
+    Route::get('receipts/create', [ReceivablePaymentController::class, 'create'])->name('receipts.create');
+    Route::post('receipts', [ReceivablePaymentController::class, 'store'])->name('receipts.store');
+    Route::get('receipts/{id}/edit', [ReceivablePaymentController::class, 'edit'])->whereNumber('id')->name('receipts.edit');
+    Route::put('receipts/{id}', [ReceivablePaymentController::class, 'update'])->whereNumber('id')->name('receipts.update');
+    Route::delete('receipts/{id}', [ReceivablePaymentController::class, 'destroy'])->whereNumber('id')->name('receipts.destroy');
+
+    Route::get('receivables', [ReceivableReportController::class, 'outstanding'])->name('receivables.index');
+    Route::get('price-history', [ReceivableReportController::class, 'priceHistory'])->name('price-history.index');
 });
 
 require __DIR__.'/auth.php';

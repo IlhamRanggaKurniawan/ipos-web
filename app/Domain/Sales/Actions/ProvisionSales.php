@@ -6,7 +6,7 @@ use App\Domain\Settings\Models\NumberSequence;
 
 final class ProvisionSales
 {
-    private const SEQUENCES = ['sale' => 'PJ', 'pos_sale' => 'KS'];
+    private const SEQUENCES = ['sale' => 'PJ', 'pos_sale' => 'KS', 'sale_return' => 'RJ', 'receivable_payment' => 'BP'];
 
     public function handle(): void
     {

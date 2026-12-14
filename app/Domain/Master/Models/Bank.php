@@ -15,6 +15,7 @@ class Bank extends TenantModel
     public function isInUse(): bool
     {
         return Purchase::withTrashed()->where('bank_id', $this->id)->exists()
-            || PurchaseReturn::withTrashed()->where('bank_id', $this->id)->exists() || PayablePayment::withTrashed()->where('bank_id', $this->id)->exists() || SalePayment::query()->where('bank_id', $this->id)->exists();
+            || PurchaseReturn::withTrashed()->where('bank_id', $this->id)->exists() || PayablePayment::withTrashed()->where('bank_id', $this->id)->exists() || SalePayment::query()->where('bank_id', $this->id)->exists() || \App\Domain\Sales\Models\SaleReturn::withTrashed()->where('bank_id', $this->id)->exists()
+|| \App\Domain\Sales\Models\ReceivablePayment::withTrashed()->where('bank_id', $this->id)->exists();
     }
 }
