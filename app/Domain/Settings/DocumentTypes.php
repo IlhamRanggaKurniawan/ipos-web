@@ -21,6 +21,8 @@ final class DocumentTypes
         'cash_in' => 'Kas Masuk',
         'cash_out' => 'Kas Keluar',
         'cash_transfer' => 'Transfer Kas',
+        'opening_payable' => 'Hutang Awal',
+        'opening_receivable' => 'Piutang Awal',
     ];
 
     public static function keys(): array

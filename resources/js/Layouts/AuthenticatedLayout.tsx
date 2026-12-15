@@ -40,6 +40,9 @@ export default function Authenticated({
                                 {nav?.purchasing && (
                                     <NavLink href={nav.purchasing} active={route().current('purchasing.*')}>Pembelian</NavLink>
                                 )}
+                                {nav?.reports && (
+                                    <NavLink href={nav.reports} active={route().current('reports.*')}>Laporan</NavLink>
+                                )}
                                 {nav?.settings && (
                                     <NavLink href={nav.settings} active={route().current('settings.*')}>Pengaturan</NavLink>
                                 )}

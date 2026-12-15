@@ -126,10 +126,14 @@ class PayablePaymentController extends Controller
             : collect();
 
         $rows = Payable::query()
-            ->join('purchases', 'purchases.id', '=', 'payables.purchase_id')
+            ->leftJoin('purchases', 'purchases.id', '=', 'payables.purchase_id')
+            ->leftJoin('opening_payables', 'opening_payables.id', '=', 'payables.opening_payable_id')
             ->where('payables.supplier_id', $data['supplier_id'])
             ->orderBy('payables.due_date')->orderBy('payables.id')
-            ->get(['payables.*', 'purchases.number as purchase_number', 'purchases.date as purchase_date'])
+            ->select('payables.*')
+            ->selectRaw('COALESCE(purchases.number, opening_payables.number) AS purchase_number')
+            ->selectRaw('COALESCE(purchases.date, opening_payables.date) AS purchase_date')
+            ->get()
             ->map(function (Payable $p) use ($own) {
                 $outstanding = bcadd($p->outstanding(), (string) $own->get($p->id, '0'), 2);
 

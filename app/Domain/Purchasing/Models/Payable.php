@@ -10,7 +10,7 @@ class Payable extends Model
 {
     use BelongsToCompany, RecordsAudit;
 
-    protected $fillable = ['purchase_id', 'supplier_id', 'due_date', 'amount', 'paid', 'returned'];
+    protected $fillable = ['purchase_id', 'opening_payable_id', 'supplier_id', 'due_date', 'amount', 'paid', 'returned'];
 
     protected function casts(): array
     {

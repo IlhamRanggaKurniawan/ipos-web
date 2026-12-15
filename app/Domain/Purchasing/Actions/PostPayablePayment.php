@@ -60,7 +60,8 @@ final class PostPayablePayment
                 $outstanding = $payable->outstanding();
 
                 if (bccomp($amount, $outstanding, 2) > 0) {
-                    $number = Purchase::query()->whereKey($payable->purchase_id)->value('number');
+                    $number = Purchase::query()->whereKey($payable->purchase_id)->value('number')
+                        ?? \App\Domain\Accounting\Models\OpeningPayable::query()->whereKey($payable->opening_payable_id)->value('number');
                     StockLedger::fail("Pembayaran {$amount} melebihi sisa hutang faktur {$number} ({$outstanding}).", 'allocations');
                 }
 

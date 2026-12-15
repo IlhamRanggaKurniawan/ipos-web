@@ -3,6 +3,7 @@
 namespace App\Domain\Accounting\Actions;
 
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Accounting\PeriodGuard;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -23,6 +24,8 @@ final class ReverseJournal
         if ($original->reversed_by !== null || $original->reversal_of_id !== null) {
             throw ValidationException::withMessages(['journal' => 'Jurnal ini sudah dibalik atau merupakan jurnal pembalik.']);
         }
+
+        PeriodGuard::assertOpen($original->date, 'journal');
 
         $lines = $original->lines()->get()->map(fn ($l) => [
             'account_id' => $l->account_id,

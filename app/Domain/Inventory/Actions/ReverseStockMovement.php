@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inventory\Actions;
 
+use App\Domain\Accounting\PeriodGuard;
 use App\Domain\Inventory\Models\StockBalance;
 use App\Domain\Inventory\Models\StockConsumption;
 use App\Domain\Inventory\Models\StockLayer;
@@ -17,6 +18,9 @@ final class ReverseStockMovement
         StockLedger::assertInTransaction('ReverseStockMovement');
 
         $date = $date === null ? now()->startOfDay() : Carbon::parse($date)->startOfDay();
+
+        PeriodGuard::assertOpen($movement->date);
+        PeriodGuard::assertOpen($date);
 
         $balance = StockLedger::lockBalance($movement->item_id, $movement->department_id);
         $original = StockMovement::query()->whereKey($movement->id)->lockForUpdate()->firstOrFail();

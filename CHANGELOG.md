@@ -407,3 +407,131 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: kas masuk/keluar/transfer dan penolakan akun yang salah, jurnal manual seimbang dan penolakannya, pembalikan, jumlah debit = kredit di seluruh jurnal.
+
+## [014] 2026-12-15 - Akuntansi 8B: saldo awal akun, hutang awal, piutang awal
+
+### Perubahan
+- Saldo Awal Akun: satu layar berisi semua akun yang boleh dijurnal manual (bukan induk, bukan kendali piutang/hutang/persediaan, bukan Modal Awal). Simpan = jurnal lama dibalik, jurnal `opening_balance` baru diposting; selisih debit-kredit otomatis ke akun Modal Awal (`opening_equity`).
+- Hutang Awal dan Piutang Awal per supplier/pelanggan (nomor, tanggal, jatuh tempo, referensi faktur lama, jumlah): membuat baris `payables`/`receivables` tanpa faktur sehingga ikut Hutang/Piutang Beredar, umur, dan pembayaran. Jurnal: Modal Awal lawan Hutang Usaha (hutang awal) atau Piutang Usaha lawan Modal Awal (piutang awal).
+- Ubah atau hapus saldo awal hutang/piutang ditolak bila sudah ada pembayaran atau retur; selain itu jurnalnya dibalik dan diposting ulang.
+- Saldo awal stok tidak diubah (sudah menjurnal Persediaan lawan Modal Awal); akun persediaan sengaja tidak bisa diisi di Saldo Awal Akun agar tidak ganda.
+
+### Berkas
+- Ditambah: app/Domain/Accounting/Models/{OpeningBalance,OpeningPayable,OpeningReceivable}.php, app/Domain/Accounting/Actions/{SaveOpeningBalances,SaveOpeningDebt}.php, app/Domain/Accounting/Http/Controllers/{OpeningBalanceController,OpeningDebtController}.php, resources/js/Pages/Accounting/{OpeningBalances/Edit,OpeningDebts/Form}.tsx, 1 migrasi
+- Diubah: app/Domain/Accounting/{AccountingMenu,JournalSources}.php, app/Domain/Accounting/Actions/ProvisionAccounting.php, app/Domain/Purchasing/{Models/Payable,Actions/PostPayablePayment,Http/Controllers/PayableReportController,Http/Controllers/PayablePaymentController}.php, app/Domain/Sales/{Models/Receivable,Actions/PostReceivablePayment,Http/Controllers/ReceivableReportController,Http/Controllers/ReceivablePaymentController}.php, app/Domain/Settings/{DocumentTypes,Actions/PermissionRegistry}.php, routes/web.php
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_15_100001_create_opening_balance_tables (rollback: ya; rollback menghapus baris hutang/piutang awal).
+- Tabel baru: opening_balances (unik parsial per akun, tepat satu sisi debit/kredit), opening_payables, opening_receivables. `payables.purchase_id` dan `receivables.sale_id` kini nullable, ditambah `opening_payable_id`/`opening_receivable_id`; CHECK tepat satu sumber terisi.
+
+### Aturan bisnis dan konfigurasi
+- BR-13 (jurnal seimbang, koreksi lewat pembalik), BR-11 (penghitung opening_payable=HA, opening_receivable=PA), BR-14 (izin accounting.opening_balance|opening_payable|opening_receivable.*), BR-20.
+- Laporan hutang/piutang memakai left join agar saldo awal tampil dengan nomor dokumen saldo awal.
+- Batas kredit pelanggan (PostSale) ikut menghitung piutang awal karena dibaca dari tabel receivables.
+- Tanggal saldo awal satu untuk semua akun [VERIFIKASI: iPos mungkin per akun]. Belum ada pengecekan periode tertutup (Tahap 9).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual lewat skrip tinker yang di-rollback: jurnal saldo awal seimbang dengan penyeimbang Modal Awal, simpan ulang mengganti jurnal lama, akun kendali ditolak, hutang/piutang awal membuat baris buku bantu, ubah, hapus, dan hapus ditolak bila sudah dibayar. Tampilan browser belum dicoba; `tsc` masih menolak Master/Items/Form.tsx (kesalahan lama, bukan dari tahap ini).
+
+
+## [015] 2026-12-15 - Tahap 9: tutup periode (BR-12)
+
+### Perubahan
+- Tutup bulanan (menu Akuntansi > Tutup Periode, izin process.period.*): mengunci periode dan menyimpan saldo akhir kumulatif per akun (period_balances). Penutupan berurutan, periode yang belum berakhir ditolak.
+- Tutup tahunan dilakukan bersama penutupan Desember (opsional): jurnal penutup (sumber year_closing) menolkan akun pendapatan/HPP/beban s.d. akhir tahun dan memindahkan selisihnya ke Laba Ditahan.
+- Buka kembali hanya periode tertutup terakhir; jurnal penutup tahun dibalik pada tanggal aslinya.
+- Penolakan periode tertutup dipasang di PostJournal, ReverseJournal (tanggal jurnal asal), ReceiveStock, ConsumeStockFifo, dan ReverseStockMovement (tanggal pergerakan asal), sehingga semua dokumen yang menjurnal atau menggerakkan stok otomatis ditolak.
+
+### Berkas
+- Ditambah: app/Domain/Accounting/{PeriodGuard.php,Models/AccountingPeriod.php,Models/PeriodBalance.php,Actions/ClosePeriod.php,Actions/ReopenPeriod.php,Http/Controllers/PeriodController.php}, resources/js/Pages/Accounting/Periods/Index.tsx, 1 migrasi
+- Diubah: app/Domain/Accounting/{AccountingMenu,JournalSources}.php, app/Domain/Accounting/Actions/{PostJournal,ReverseJournal}.php, app/Domain/Inventory/Actions/{ReceiveStock,ConsumeStockFifo,ReverseStockMovement}.php, app/Domain/Settings/Actions/PermissionRegistry.php, routes/web.php
+
+### Database
+- Migrasi: 2026_12_15_110001_create_accounting_periods_tables (rollback: ya). Tabel accounting_periods (unik per tahun-bulan, CHECK tutup tahun hanya Desember) dan period_balances.
+
+### Aturan bisnis dan konfigurasi
+- BR-12, BR-13. Tahun buku diasumsikan tahun kalender [VERIFIKASI].
+- Batas kunci = akhir periode tertutup terakhir; tanggal sebelumnya juga terkunci.
+- Dokumen tanpa gerakan stok maupun jurnal (mis. jasa bernilai nol) belum dijaga tanggalnya.
+- Nama bulan memakai locale aplikasi (Inggris bila APP_LOCALE belum diatur).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual lewat tinker (di-rollback): tutup berurutan Maret-Desember 2025 dengan tutup tahun, saldo akhir dan jurnal penutup benar, posting 31-12-2025 ditolak, lompat bulan ditolak, buka kembali memulihkan saldo laba rugi.
+
+
+## [016] 2026-12-15 - Tahap 10: laporan (katalog, cetak, PDF, Excel)
+
+### Perubahan
+- Kerangka laporan generik: tiap laporan = definisi (judul, kelompok, filter, query) yang menghasilkan kolom dan baris; satu layar (Laporan > pilih laporan) dengan filter periode/tanggal/pilihan, tombol Cetak (halaman siap cetak), PDF (dompdf), dan Excel (maatwebsite/excel, angka diekspor sebagai angka).
+- 29 laporan: Master (barang, supplier, pelanggan, sales); Pembelian (pembelian, retur beli); Penjualan (penjualan, retur jual, per item); Hutang/Piutang (beredar, umur, pembayaran, masing-masing untuk hutang dan piutang); Persediaan (posisi, kartu stok, masuk/keluar, transfer gudang, mutasi, stok minimum); Akuntansi (daftar akun, kas, jurnal, buku besar, neraca saldo); Keuangan (laba rugi, neraca).
+- Laba rugi mengabaikan jurnal penutup tahun agar tahun tertutup tetap utuh; neraca memakai Laba (rugi) berjalan dari semua akun laba rugi sehingga seimbang sebelum dan sesudah tutup tahun.
+- Izin per laporan `report.<slug>.view` (slug memakai garis bawah), terdaftar otomatis di PermissionRegistry; peran Pemilik (report.*.view) dan Akuntan (report.*) otomatis mendapatkannya. Menu "Laporan" hanya muncul bila ada laporan yang boleh dilihat.
+- Memperbaiki kesalahan tipe lama di resources/js/Pages/Master/Items/Form.tsx (tsc kini bersih, `npm run build` lulus).
+
+### Berkas
+- Ditambah: app/Domain/Reports/{ReportResult,ReportRegistry,ReportExport}.php, app/Domain/Reports/Definitions/{Kit,MasterReports,TradeReports,DebtReports,StockReports,AccountingReports}.php, app/Domain/Reports/Http/ReportController.php, resources/views/reports/export.blade.php, resources/js/Pages/Reports/{Index,Show}.tsx
+- Diubah: app/Domain/Settings/Actions/PermissionRegistry.php, app/Http/Middleware/HandleInertiaRequests.php, resources/js/Layouts/AuthenticatedLayout.tsx, resources/js/Pages/Master/Items/Form.tsx, routes/web.php
+- Dihapus: -
+
+### Database
+- Tidak ada migrasi.
+
+### Aturan bisnis dan konfigurasi
+- BR-18 (stok minimum), BR-20: setiap query laporan menyaring company_id sendiri lewat Kit::table; laporan hanya membaca.
+- Laporan hutang/piutang beredar dan umur menunjukkan posisi saat ini; "per tanggal" hanya menggeser hari lewat jatuh tempo [VERIFIKASI: iPos mungkin menghitung mundur posisi pada tanggal lampau].
+- Posisi stok dan stok minimum menunjukkan posisi saat ini; kartu stok dan mutasi memakai rentang tanggal. Nilai persediaan dari lapisan FIFO.
+- Batas 20.000 baris per laporan; tidak ada paginasi di layar.
+- Lembar kerja Excel dan PDF memakai angka terformat id-ID (PDF) atau angka mentah (Excel). Layar stok lama (Persediaan > Posisi/Kartu/Mutasi/Minimum) dan Hutang/Piutang Beredar tetap ada.
+- Penjualan per item memakai nilai baris sebelum potongan faktur.
+
+### Langkah menjalankan
+- php artisan app:sync-companies   (menambah izin laporan ke peran)
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual: seluruh 29 laporan dijalankan di dua perusahaan dengan filter bawaan dan filter terisi tanpa galat SQL; data sintetis (di-rollback) memberi neraca seimbang, laba rugi 700, neraca saldo debit = kredit, buku besar bersaldo berjalan, dan neraca tetap seimbang setelah tutup tahun; ekspor HTML, cetak, PDF, dan XLSX mengembalikan 200 dengan tipe benar. Tampilan browser belum dicoba. Laporan pembelian, penjualan, hutang/piutang, dan stok baru dites pada tabel kosong (hanya sintaks dan eksekusi query).
+
+
+## [017] 2026-12-15 - Tahap 11: pengaturan user, hak akses, undangan, backup/restore
+
+### Perubahan
+- User (Pengaturan > User, izin settings.user.*): tambah, ubah, nonaktifkan, hapus (soft delete); satu peran per pengguna. Administrator dapat mengganti sandi staf dari form ubah (tanpa SMTP); sandi dari Administrator mewajibkan pengguna menggantinya saat masuk. Administrator aktif terakhir tidak boleh dinonaktifkan, dihapus, atau diturunkan perannya; akun sendiri tidak bisa dihapus.
+- Hak akses (settings.role.*): matriks izin modul.form.aksi per peran, peran kustom (buat/hapus bila tidak dipakai), peran bawaan tidak dapat dihapus, Administrator terkunci. Hanya nama izin yang terdaftar di PermissionRegistry yang diterima.
+- Undangan staf: tautan sekali pakai berlaku 7 hari (tabel invitations, token hanya disimpan sebagai hash SHA-256), ditampilkan sekali saat dibuat, dapat dicabut; halaman publik /invitation/{token} (throttle 10/menit) membuat akun dengan peran undangan.
+- Backup/restore per perusahaan (settings.backup.view untuk unduh, settings.backup.update untuk restore): backup JSON bertahap dari semua tabel ber-company_id (kecuali user, perusahaan, audit, peran, undangan); restore mengganti seluruh data bisnis perusahaan dalam satu transaksi.
+- Perbaikan: halaman Saldo Awal Akun (tahap 8B) mengembalikan 500 karena memanggil relasi yang tidak ada pada AccountSetting; kini memakai query akun langsung.
+
+### Berkas
+- Ditambah: app/Domain/Settings/{Models/Invitation.php, Actions/{SaveUser,AcceptInvitation,SaveRolePermissions}.php, Backup/{CompanySchema,BackupCompany,RestoreCompany}.php, Http/Controllers/{UserController,RoleController,BackupController,InvitationAcceptController}.php}, resources/js/Pages/Settings/{Users/Index,Users/Form,Roles/Index,Roles/Edit,Backup/Index}.tsx, resources/js/Pages/Auth/AcceptInvitation.tsx, 1 migrasi
+- Diubah: app/Domain/Settings/{SettingsMenu.php,Actions/PermissionRegistry.php}, app/Domain/Accounting/Http/Controllers/OpeningBalanceController.php, routes/web.php
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_15_120001_create_invitations_table (rollback: ya).
+
+### Aturan bisnis dan konfigurasi
+- BR-14, BR-16 (user soft delete; restore menulis audit `restored`), BR-19, BR-20.
+- Keamanan restore (BR-20): hanya backup dengan company_id yang sama dan versi skema (migrasi terakhir) yang sama; company_id tiap baris dipaksa ke perusahaan aktif; acuan ke user yang bukan milik perusahaan dikosongkan; setiap FK antar tabel diperiksa menunjuk baris perusahaan yang sama, bila tidak seluruh restore dibatalkan. Urutan tabel dibaca dari katalog FK PostgreSQL, sehingga tabel baru ikut tanpa perubahan kode.
+- Backup tidak memuat user dan hak akses (tetap seperti saat restore) maupun log audit.
+- Undangan tidak dikirim lewat surel (belum ada SMTP): tautan disalin Administrator.
+- Izin baru: settings.backup.*; hanya Administrator yang memegangnya secara bawaan.
+- Backup besar dibaca utuh ke memori saat restore (batas unggah 100 MB; sesuaikan memory_limit untuk perusahaan besar).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual (di-rollback): backup lalu restore perusahaan 1 mengembalikan 78 baris dan jumlah debit yang sama, kolom reversed_by terpulihkan, backup perusahaan lain ditolak, acuan ke grup pelanggan perusahaan lain ditolak; pengguna dibuat, Administrator terakhir dan hapus diri sendiri dijaga; undangan: token tidak tersimpan mentah, sekali pakai, kedaluwarsa ditolak, akun dibuat di perusahaan dan peran yang benar; izin peran hanya menerima nama sah. Seluruh halaman Pengaturan, Laporan, Tutup Periode, dan Saldo Awal merespons 200 lewat kernel HTTP; tampilan di browser belum dicoba.

@@ -60,7 +60,8 @@ final class PostReceivablePayment
                 $outstanding = $receivable->outstanding();
 
                 if (bccomp($amount, $outstanding, 2) > 0) {
-                    $number = Sale::query()->whereKey($receivable->sale_id)->value('number');
+                    $number = Sale::query()->whereKey($receivable->sale_id)->value('number')
+                        ?? \App\Domain\Accounting\Models\OpeningReceivable::query()->whereKey($receivable->opening_receivable_id)->value('number');
                     StockLedger::fail("Pembayaran {$amount} melebihi sisa piutang faktur {$number} ({$outstanding}).", 'allocations');
                 }
 

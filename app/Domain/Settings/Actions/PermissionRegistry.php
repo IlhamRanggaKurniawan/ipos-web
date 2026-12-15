@@ -22,8 +22,10 @@ final class PermissionRegistry
     {
         return [
             'master' => ['item', 'item_category', 'brand', 'unit', 'department', 'bank', 'supplier', 'customer_group', 'customer', 'salesperson', 'stock_card'],
-            'settings' => ['user', 'role', 'company', 'general', 'numbering'],
-            'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction'],
+            'settings' => ['user', 'role', 'company', 'general', 'numbering', 'backup'],
+            'process' => ['period'],
+            'report' => \App\Domain\Reports\ReportRegistry::forms(),
+            'accounting' => ['account', 'account_setting', 'journal', 'cash_transaction', 'opening_balance', 'opening_payable', 'opening_receivable'],
             'inventory' => ['stock_position', 'opening_stock', 'adjustment_in', 'adjustment_out', 'opname', 'transfer', 'stock_minimum', 'stock_mutation'],
             'purchasing' => ['purchase', 'purchase_return', 'payable_payment', 'payable', 'price_history'],
             'sales' => ['sale', 'sale_return', 'receivable_payment', 'receivable', 'price_history', 'pos'],

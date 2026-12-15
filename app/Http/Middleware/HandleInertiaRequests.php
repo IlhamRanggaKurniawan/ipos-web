@@ -54,6 +54,7 @@ class HandleInertiaRequests extends Middleware
                 'purchasing' => PurchasingMenu::tabs()[0]['href'] ?? null,
                 'settings' => SettingsMenu::tabs()[0]['href'] ?? null,
                 'sales' => SalesMenu::tabs()[0]['href'] ?? null,
+                'reports' => \App\Domain\Reports\ReportRegistry::visible() !== [] ? route('reports.index') : null,
             ] : null,
         ];
     }

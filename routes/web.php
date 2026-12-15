@@ -22,6 +22,14 @@ use App\Domain\Sales\Http\Controllers\SaleReturnController;
 use App\Domain\Master\MasterEntities;
 use App\Domain\Accounting\Http\Controllers\CashTransactionController;
 use App\Domain\Accounting\Http\Controllers\JournalController;
+use App\Domain\Accounting\Http\Controllers\OpeningBalanceController;
+use App\Domain\Accounting\Http\Controllers\OpeningDebtController;
+use App\Domain\Accounting\Http\Controllers\PeriodController;
+use App\Domain\Reports\Http\ReportController;
+use App\Domain\Settings\Http\Controllers\BackupController;
+use App\Domain\Settings\Http\Controllers\InvitationAcceptController;
+use App\Domain\Settings\Http\Controllers\RoleController;
+use App\Domain\Settings\Http\Controllers\UserController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +92,25 @@ Route::middleware('auth')->prefix('settings')->name('settings.')->group(function
     Route::post('numbering', [NumberingController::class, 'store'])->name('numbering.store');
     Route::put('numbering/{id}', [NumberingController::class, 'update'])->whereNumber('id')->name('numbering.update');
     Route::delete('numbering/{id}', [NumberingController::class, 'destroy'])->whereNumber('id')->name('numbering.destroy');
+
+    Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::get('users/create', [UserController::class, 'create'])->name('users.create');
+    Route::post('users', [UserController::class, 'store'])->name('users.store');
+    Route::post('users/invite', [UserController::class, 'invite'])->name('users.invite');
+    Route::delete('invitations/{id}', [UserController::class, 'revokeInvitation'])->whereNumber('id')->name('invitations.destroy');
+    Route::get('users/{id}/edit', [UserController::class, 'edit'])->whereNumber('id')->name('users.edit');
+    Route::put('users/{id}', [UserController::class, 'update'])->whereNumber('id')->name('users.update');
+    Route::delete('users/{id}', [UserController::class, 'destroy'])->whereNumber('id')->name('users.destroy');
+
+    Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
+    Route::post('roles', [RoleController::class, 'store'])->name('roles.store');
+    Route::get('roles/{id}', [RoleController::class, 'edit'])->whereNumber('id')->name('roles.edit');
+    Route::put('roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->name('roles.update');
+    Route::delete('roles/{id}', [RoleController::class, 'destroy'])->whereNumber('id')->name('roles.destroy');
+
+    Route::get('backup', [BackupController::class, 'index'])->name('backup.index');
+    Route::get('backup/download', [BackupController::class, 'download'])->name('backup.download');
+    Route::post('backup/restore', [BackupController::class, 'restore'])->name('backup.restore');
 });
 
 Route::middleware('auth')->prefix('inventory')->name('inventory.')->group(function () {
@@ -201,6 +228,22 @@ Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(func
     Route::get('journals/{id}', [JournalController::class, 'show'])->whereNumber('id')->name('journals.show');
     Route::post('journals/{id}/reverse', [JournalController::class, 'reverse'])->whereNumber('id')->name('journals.reverse');
 
+    Route::get('periods', [PeriodController::class, 'index'])->name('periods.index');
+    Route::post('periods/close', [PeriodController::class, 'close'])->name('periods.close');
+    Route::post('periods/{id}/reopen', [PeriodController::class, 'reopen'])->whereNumber('id')->name('periods.reopen');
+
+    Route::get('opening-balances', [OpeningBalanceController::class, 'edit'])->name('opening-balances.edit');
+    Route::put('opening-balances', [OpeningBalanceController::class, 'update'])->name('opening-balances.update');
+
+    Route::prefix('opening-debts/{kind}')->name('opening-debts.')->where(['kind' => 'payable|receivable'])->group(function () {
+        Route::get('/', [OpeningDebtController::class, 'index'])->name('index');
+        Route::get('create', [OpeningDebtController::class, 'create'])->name('create');
+        Route::post('/', [OpeningDebtController::class, 'store'])->name('store');
+        Route::get('{id}/edit', [OpeningDebtController::class, 'edit'])->whereNumber('id')->name('edit');
+        Route::put('{id}', [OpeningDebtController::class, 'update'])->whereNumber('id')->name('update');
+        Route::delete('{id}', [OpeningDebtController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
+
     Route::prefix('cash/{type}')->name('cash.')->where(['type' => 'in|out|transfer'])->group(function () {
         Route::get('/', [CashTransactionController::class, 'index'])->name('index');
         Route::get('create', [CashTransactionController::class, 'create'])->name('create');
@@ -209,6 +252,16 @@ Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(func
         Route::put('{id}', [CashTransactionController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('{id}', [CashTransactionController::class, 'destroy'])->whereNumber('id')->name('destroy');
     });
+});
+
+Route::middleware(['guest', 'throttle:10,1'])->group(function () {
+    Route::get('invitation/{token}', [InvitationAcceptController::class, 'show'])->where('token', '[A-Za-z0-9]+')->name('invitation.show');
+    Route::post('invitation/{token}', [InvitationAcceptController::class, 'store'])->where('token', '[A-Za-z0-9]+')->name('invitation.store');
+});
+
+Route::middleware('auth')->prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', [ReportController::class, 'index'])->name('index');
+    Route::get('{slug}', [ReportController::class, 'show'])->where('slug', '[a-z-]+')->name('show');
 });
 
 require __DIR__.'/auth.php';

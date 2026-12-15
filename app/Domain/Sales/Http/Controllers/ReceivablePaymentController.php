@@ -139,10 +139,14 @@ class ReceivablePaymentController extends Controller
             : collect();
 
         $rows = Receivable::query()
-            ->join('sales', 'sales.id', '=', 'receivables.sale_id')
+            ->leftJoin('sales', 'sales.id', '=', 'receivables.sale_id')
+            ->leftJoin('opening_receivables', 'opening_receivables.id', '=', 'receivables.opening_receivable_id')
             ->where('receivables.customer_id', $data['customer_id'])
             ->orderBy('receivables.due_date')->orderBy('receivables.id')
-            ->get(['receivables.*', 'sales.number as sale_number', 'sales.date as sale_date'])
+            ->select('receivables.*')
+            ->selectRaw('COALESCE(sales.number, opening_receivables.number) AS sale_number')
+            ->selectRaw('COALESCE(sales.date, opening_receivables.date) AS sale_date')
+            ->get()
             ->map(function (Receivable $r) use ($own) {
                 $outstanding = bcadd($r->outstanding(), (string) $own->get($r->id, '0'), 2);
 

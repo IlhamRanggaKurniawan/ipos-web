@@ -22,6 +22,18 @@ final class SettingsMenu
             $tabs[] = ['slug' => 'numbering', 'title' => 'Penomoran', 'href' => route('settings.numbering.index')];
         }
 
+        if (Gate::allows('settings.user.view')) {
+            $tabs[] = ['slug' => 'users', 'title' => 'User', 'href' => route('settings.users.index')];
+        }
+
+        if (Gate::allows('settings.role.view')) {
+            $tabs[] = ['slug' => 'roles', 'title' => 'Hak Akses', 'href' => route('settings.roles.index')];
+        }
+
+        if (Gate::allows('settings.backup.view')) {
+            $tabs[] = ['slug' => 'backup', 'title' => 'Backup/Restore', 'href' => route('settings.backup.index')];
+        }
+
         return $tabs;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inventory\Actions;
 
+use App\Domain\Accounting\PeriodGuard;
 use App\Domain\Inventory\Models\StockLayer;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\StockLedger;
@@ -26,6 +27,7 @@ final class ReceiveStock
         StockLedger::assertStockItem($itemId, $departmentId);
 
         $date = Carbon::parse($date)->startOfDay();
+        PeriodGuard::assertOpen($date);
         $qty = Decimal::round($qtyBase, 4);
         $cost = Decimal::round($unitCost, 4);
 

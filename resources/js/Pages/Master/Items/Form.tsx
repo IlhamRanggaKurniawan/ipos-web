@@ -88,7 +88,7 @@ export default function Form({ item, lookups, entities }: Props) {
     );
     const { data } = form;
     const errors = form.errors as Record<string, string>;
-    const set = <K extends keyof ItemData>(k: K, v: ItemData[K]) => form.setData(k, v);
+    const set = <K extends keyof ItemData>(k: K, v: ItemData[K]) => form.setData(k, v as never);
     const unitName = (id: string) => lookups.units.find((u) => String(u.id) === id)?.name ?? '(pilih satuan)';
 
     // ---- satuan ----

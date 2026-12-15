@@ -7,6 +7,10 @@ final class JournalSources
     public const LABELS = [
         'manual' => 'Jurnal manual',
         'cash_transaction' => 'Kas',
+        'year_closing' => 'Penutupan tahun',
+        'opening_balance' => 'Saldo awal akun',
+        'opening_payable' => 'Hutang awal',
+        'opening_receivable' => 'Piutang awal',
         'opening_stock' => 'Saldo awal stok',
         'stock_adjustment' => 'Item masuk/keluar',
         'stock_opname' => 'Stok opname',

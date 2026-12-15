@@ -32,6 +32,8 @@ final class ProvisionAccounting
             'cash_in' => ['KM', null],
             'cash_out' => ['KK', null],
             'cash_transfer' => ['TK', null],
+            'opening_payable' => ['HA', null],
+            'opening_receivable' => ['PA', null],
         ];
 
         foreach ($sequences as $docType => [$prefix]) {

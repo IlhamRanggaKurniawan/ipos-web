@@ -48,12 +48,15 @@ class PayableReportController extends Controller
 
         if ($view === 'invoices') {
             $rows = $base()
-                ->join('purchases', 'purchases.id', '=', 'payables.purchase_id')
+                ->leftJoin('purchases', 'purchases.id', '=', 'payables.purchase_id')
+                ->leftJoin('opening_payables', 'opening_payables.id', '=', 'payables.opening_payable_id')
                 ->when($overdue, fn ($q) => $q->whereDate('payables.due_date', '<', $asOf))
                 ->select([
-                    'payables.id', 'purchases.number', 'purchases.date', 'suppliers.name as supplier',
+                    'payables.id', 'suppliers.name as supplier',
                     'payables.due_date', 'payables.amount', 'payables.paid', 'payables.returned',
                 ])
+                ->selectRaw('COALESCE(purchases.number, opening_payables.number) AS number')
+                ->selectRaw('COALESCE(purchases.date, opening_payables.date) AS date')
                 ->selectRaw("{$o} AS outstanding")
                 ->selectRaw('GREATEST(0, ?::date - payables.due_date) AS days_overdue', [$asOf])
                 ->orderBy('payables.due_date')->orderBy('payables.id')

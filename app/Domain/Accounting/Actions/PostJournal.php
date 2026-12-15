@@ -4,6 +4,7 @@ namespace App\Domain\Accounting\Actions;
 
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Accounting\PeriodGuard;
 use App\Domain\Settings\Actions\NextDocumentNumber;
 use App\Support\Decimal;
 use Carbon\Carbon;
@@ -33,6 +34,7 @@ final class PostJournal
         }
 
         $date = Carbon::parse($date)->startOfDay();
+        PeriodGuard::assertOpen($date);
         $rows = $this->normalize($lines);
 
         $journal = Journal::create([

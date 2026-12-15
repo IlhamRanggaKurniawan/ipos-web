@@ -48,12 +48,15 @@ class ReceivableReportController extends Controller
 
         if ($view === 'invoices') {
             $rows = $base()
-                ->join('sales', 'sales.id', '=', 'receivables.sale_id')
+                ->leftJoin('sales', 'sales.id', '=', 'receivables.sale_id')
+                ->leftJoin('opening_receivables', 'opening_receivables.id', '=', 'receivables.opening_receivable_id')
                 ->when($overdue, fn ($q) => $q->whereDate('receivables.due_date', '<', $asOf))
                 ->select([
-                    'receivables.id', 'sales.number', 'sales.date', 'customers.name as customer',
+                    'receivables.id', 'customers.name as customer',
                     'receivables.due_date', 'receivables.amount', 'receivables.paid', 'receivables.returned',
                 ])
+                ->selectRaw('COALESCE(sales.number, opening_receivables.number) AS number')
+                ->selectRaw('COALESCE(sales.date, opening_receivables.date) AS date')
                 ->selectRaw("{$o} AS outstanding")
                 ->selectRaw('GREATEST(0, ?::date - receivables.due_date) AS days_overdue', [$asOf])
                 ->orderBy('receivables.due_date')->orderBy('receivables.id')

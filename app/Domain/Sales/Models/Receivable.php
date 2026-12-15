@@ -10,7 +10,7 @@ class Receivable extends Model
 {
     use BelongsToCompany, RecordsAudit;
 
-    protected $fillable = ['sale_id', 'customer_id', 'due_date', 'amount', 'paid', 'returned'];
+    protected $fillable = ['sale_id', 'opening_receivable_id', 'customer_id', 'due_date', 'amount', 'paid', 'returned'];
 
     protected function casts(): array
     {
