@@ -27,9 +27,18 @@ final class ProvisionAccounting
             AccountSetting::query()->firstOrCreate(['key' => $key], ['account_id' => $idByCode[$code]]);
         }
 
-        NumberSequence::query()->firstOrCreate(
-            ['doc_type' => 'journal', 'department_id' => null],
-            ['format' => 'JRN/[BLNTHN]/[CNT]', 'digits' => 5],
-        );
+        $sequences = [
+            'journal' => ['JRN', null],
+            'cash_in' => ['KM', null],
+            'cash_out' => ['KK', null],
+            'cash_transfer' => ['TK', null],
+        ];
+
+        foreach ($sequences as $docType => [$prefix]) {
+            NumberSequence::query()->firstOrCreate(
+                ['doc_type' => $docType, 'department_id' => null],
+                ['format' => "{$prefix}/[BLNTHN]/[CNT]", 'digits' => 5],
+            );
+        }
     }
 }

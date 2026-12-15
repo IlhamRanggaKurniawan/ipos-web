@@ -15,12 +15,13 @@ type Props = {
     urls: { index: string; create: string; edit: string; destroy: string };
     cancelText: string;
     can: { create: boolean; update: boolean; delete: boolean };
+    heading?: string;
 };
 
 // Alamat edit/destroy berisi penanda /0 yang diganti id baris.
 const fill = (url: string, id: number) => url.replace(/\/0(?=\/|$)/, `/${id}`);
 
-export default function Index({ title, active, entities, columns, rows, filters, searchPlaceholder, urls, cancelText, can }: Props) {
+export default function Index({ title, active, entities, columns, rows, filters, searchPlaceholder, urls, cancelText, can, heading }: Props) {
     const { errors } = usePage<any>().props;
     const [search, setSearch] = useState(filters.search ?? '');
 
@@ -34,7 +35,7 @@ export default function Index({ title, active, entities, columns, rows, filters,
     };
 
     return (
-        <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">Penjualan</h2>}>
+        <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">{heading ?? 'Penjualan'}</h2>}>
             <Head title={title} />
             <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
                 <MasterTabs entities={entities} active={active} />

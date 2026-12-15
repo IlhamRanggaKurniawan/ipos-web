@@ -379,3 +379,31 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Verifikasi manual: retur sebagian dengan HPP asal, sisa persis, nilai retur penjualan berdiskon, potong piutang, guard penjualan dan retur, rakitan dan jasa, pembayaran piutang sebagian/multi-faktur/kelebihan bayar, total aging = total per faktur.
+
+## [013] 2026-12-10 - Akuntansi 8A: kas masuk/keluar/transfer dan jurnal manual
+
+### Perubahan
+- Kas Masuk, Kas Keluar, dan Transfer Kas (cash_transactions): akun asal dikredit dan akun tujuan didebit; kas masuk/keluar mewajibkan satu sisi akun kas/bank dan sisi lawan bukan kas; ubah = jurnal lama dibalik lalu diposting ulang; batalkan = jurnal pembalik.
+- Jurnal manual (BR-13): minimal dua baris, debit = kredit, bukan akun induk; Daftar Jurnal (otomatis dan manual) dengan filter periode/sumber/pencarian, rincian baris, dan pembalikan jurnal manual.
+- Akun piutang, hutang, dan persediaan tidak boleh dijurnal manual atau dijadikan lawan kas agar buku bantu tetap sama dengan buku besar [VERIFIKASI].
+
+### Berkas
+- Ditambah: app/Domain/Accounting/{PostableAccounts,JournalSources}.php, app/Domain/Accounting/Models/CashTransaction.php, app/Domain/Accounting/Actions/{PostCashTransaction,PostManualJournal}.php, app/Domain/Accounting/Http/Controllers/{CashTransactionController,JournalController}.php, resources/js/Pages/Accounting/{Cash/Form,Journals/Index,Journals/Form}.tsx, 1 migrasi
+- Diubah: app/Domain/Accounting/{AccountingMenu.php,Actions/ProvisionAccounting.php}, app/Domain/Settings/DocumentTypes.php, resources/js/Pages/Sales/Documents/Index.tsx (prop heading), routes/web.php
+- Dihapus: -
+
+### Database
+- Migrasi: 2026_12_10_200001_create_cash_transactions_table (rollback: ya). CHECK jenis in/out/transfer, jumlah > 0, akun asal <> tujuan.
+
+### Aturan bisnis dan konfigurasi
+- BR-11 (penghitung cash_in=KM, cash_out=KK, cash_transfer=TK), BR-13, BR-14 (izin accounting.cash_transaction.* dan accounting.journal.*).
+- Hanya jurnal manual yang dapat dibalik dari Daftar Jurnal; jurnal otomatis dibalik lewat dokumen sumbernya.
+- Ditunda: saldo awal akun/hutang/piutang (8B); periode tertutup (BR-12, Tahap 9); buku besar, neraca saldo, laporan kas, dan ekspor (Tahap 10).
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run dev
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Verifikasi manual: kas masuk/keluar/transfer dan penolakan akun yang salah, jurnal manual seimbang dan penolakannya, pembalikan, jumlah debit = kredit di seluruh jurnal.

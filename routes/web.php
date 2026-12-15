@@ -20,6 +20,8 @@ use App\Domain\Sales\Http\Controllers\ReceivablePaymentController;
 use App\Domain\Sales\Http\Controllers\ReceivableReportController;
 use App\Domain\Sales\Http\Controllers\SaleReturnController;
 use App\Domain\Master\MasterEntities;
+use App\Domain\Accounting\Http\Controllers\CashTransactionController;
+use App\Domain\Accounting\Http\Controllers\JournalController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -190,6 +192,23 @@ Route::middleware('auth')->prefix('sales')->name('sales.')->group(function () {
 
     Route::get('receivables', [ReceivableReportController::class, 'outstanding'])->name('receivables.index');
     Route::get('price-history', [ReceivableReportController::class, 'priceHistory'])->name('price-history.index');
+});
+
+Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(function () {
+    Route::get('journals', [JournalController::class, 'index'])->name('journals.index');
+    Route::get('journals/create', [JournalController::class, 'create'])->name('journals.create');
+    Route::post('journals', [JournalController::class, 'store'])->name('journals.store');
+    Route::get('journals/{id}', [JournalController::class, 'show'])->whereNumber('id')->name('journals.show');
+    Route::post('journals/{id}/reverse', [JournalController::class, 'reverse'])->whereNumber('id')->name('journals.reverse');
+
+    Route::prefix('cash/{type}')->name('cash.')->where(['type' => 'in|out|transfer'])->group(function () {
+        Route::get('/', [CashTransactionController::class, 'index'])->name('index');
+        Route::get('create', [CashTransactionController::class, 'create'])->name('create');
+        Route::post('/', [CashTransactionController::class, 'store'])->name('store');
+        Route::get('{id}/edit', [CashTransactionController::class, 'edit'])->whereNumber('id')->name('edit');
+        Route::put('{id}', [CashTransactionController::class, 'update'])->whereNumber('id')->name('update');
+        Route::delete('{id}', [CashTransactionController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
 });
 
 require __DIR__.'/auth.php';

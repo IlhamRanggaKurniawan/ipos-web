@@ -18,6 +18,16 @@ final class AccountingMenu
             $tabs[] = ['slug' => 'account-settings', 'title' => 'Setting Perkiraan', 'href' => route('accounting.account-settings.index')];
         }
 
+        if (Gate::allows('accounting.cash_transaction.view')) {
+            $tabs[] = ['slug' => 'cash-in', 'title' => 'Kas Masuk', 'href' => route('accounting.cash.index', 'in')];
+            $tabs[] = ['slug' => 'cash-out', 'title' => 'Kas Keluar', 'href' => route('accounting.cash.index', 'out')];
+            $tabs[] = ['slug' => 'cash-transfer', 'title' => 'Transfer Kas', 'href' => route('accounting.cash.index', 'transfer')];
+        }
+
+        if (Gate::allows('accounting.journal.view')) {
+            $tabs[] = ['slug' => 'journals', 'title' => 'Jurnal', 'href' => route('accounting.journals.index')];
+        }
+
         return $tabs;
     }
 }

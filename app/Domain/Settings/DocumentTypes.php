@@ -18,6 +18,9 @@ final class DocumentTypes
         'pos_sale' => 'Penjualan Kasir',
         'sale_return' => 'Retur Jual',
         'receivable_payment' => 'Pembayaran Piutang',
+        'cash_in' => 'Kas Masuk',
+        'cash_out' => 'Kas Keluar',
+        'cash_transfer' => 'Transfer Kas',
     ];
 
     public static function keys(): array
