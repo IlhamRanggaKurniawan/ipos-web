@@ -1,7 +1,9 @@
+import SerialRow from '@/Components/SerialRow';
 import Receipt, { ReceiptData } from '@/Components/Receipt';
+import { fromBase64, reconnect, sendBytes } from '@/lib/printer';
 import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 type Unit = { unit_id: number; name: string };
 type Line = {
@@ -15,12 +17,14 @@ type Line = {
     disc2: string;
     disc3: string;
     stock: string | null;
+    track_serial?: boolean;
+    serials?: string[];
     units: Unit[];
 };
 type Payment = { method: string; bank_id: string; amount: string };
 type PayState = { total: string; payments: Payment[]; tendered: string; error: string };
 type Held = { id: number; note: string | null; cashier: string | null; created: string; lines: number };
-type Found = { id: number; code: string; name: string; base_unit_id: number; units: Unit[] };
+type Found = { id: number; code: string; name: string; base_unit_id: number; units: Unit[]; track_serial?: boolean };
 type Props = {
     company: string | null;
     departments: { id: number; code: string; name: string }[];
@@ -68,7 +72,7 @@ export default function Pos({ company, departments, customers, banks, methods, d
     const cartPayload = () => ({
         customer_id: customerId,
         department_id: departmentId,
-        lines: lines.map((l) => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty })),
+        lines: lines.map((l) => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, serials: l.serials ?? [] })),
     });
 
     const fetchQuote = (itemId: string, unitId: string, qty: string, customer = customerId) =>
@@ -104,6 +108,8 @@ export default function Pos({ company, departments, customers, banks, methods, d
                 unit_id: String(it.base_unit_id),
                 qty: '1',
                 stock: null,
+                track_serial: it.track_serial,
+                serials: [],
                 units: it.units,
                 ...q,
             });
@@ -152,7 +158,7 @@ export default function Pos({ company, departments, customers, banks, methods, d
             const r = await axios.post(route('sales.pos.hold'), {
                 ...cartPayload(),
                 note,
-                lines: lines.map((l) => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, label: l.label, units: l.units })),
+                lines: lines.map((l) => ({ item_id: l.item_id, unit_id: l.unit_id, qty: l.qty, label: l.label, units: l.units, serials: l.serials ?? [], track_serial: !!l.track_serial })),
             });
             setHeldTotal(r.data.count);
             setLines([]);
@@ -178,7 +184,7 @@ export default function Pos({ company, departments, customers, banks, methods, d
 
             const restored: Line[] = r.data.lines.map((l: any) => ({
                 uid: ++counter, item_id: String(l.item_id), label: l.label, unit_id: String(l.unit_id), qty: String(l.qty),
-                price: '', disc1: '', disc2: '', disc3: '', stock: null, units: l.units ?? [],
+                price: '', disc1: '', disc2: '', disc3: '', stock: null, units: l.units ?? [], track_serial: !!l.track_serial, serials: l.serials ?? [],
             }));
             setLines(restored);
             restored.forEach((l) => requote(l, String(r.data.customer_id)));
@@ -195,6 +201,46 @@ export default function Pos({ company, departments, customers, banks, methods, d
         const r = await axios.delete(route('sales.pos.discard', id));
         setHeldTotal(r.data.count);
         openHeld();
+    };
+
+    // Layar pelanggan: kirim keranjang ke jendela kedua lewat BroadcastChannel (satu browser, dua layar).
+    const display = useRef<BroadcastChannel | null>(null);
+    useEffect(() => {
+        display.current = new BroadcastChannel('pos-display');
+        return () => display.current?.close();
+    }, []);
+    useEffect(() => {
+        display.current?.postMessage({
+            type: 'cart',
+            company,
+            lines: lines.map((l) => ({ label: l.label, qty: l.qty, price: l.price, total: lineTotal(l) })),
+            total: estimate,
+        });
+    }, [lines]);
+    useEffect(() => {
+        if (pay) display.current?.postMessage({ type: 'pay', total: num(pay.total), tendered: num(pay.tendered) });
+    }, [pay?.total, pay?.tendered]);
+
+    const openDrawer = async () => {
+        try {
+            if (!(await reconnect())) { setError('Printer/laci belum tersambung (sambung dari layar struk).'); return; }
+            const r = await axios.post(route('sales.pos.drawer'));
+            await sendBytes(fromBase64(r.data.data));
+        } catch (e: any) {
+            setError(e?.message ?? 'Gagal membuka laci.');
+        }
+    };
+
+    const autoPrint = async (id: number, tendered?: number, change?: number) => {
+        try {
+            if (!(await reconnect())) return;
+            const r = await axios.get(route('sales.pos.escpos', id), {
+                params: { cols: width === 58 ? 32 : 48, drawer: localStorage.getItem('printer.drawer') === '1' ? 1 : 0, tendered, change },
+            });
+            await sendBytes(fromBase64(r.data.data));
+        } catch (e: any) {
+            setError(e?.message ?? 'Gagal mencetak otomatis.');
+        }
     };
 
     const openPay = async () => {
@@ -229,6 +275,8 @@ export default function Pos({ company, departments, customers, banks, methods, d
                 tendered: cash > 0 ? num(pay.tendered) : undefined,
                 change: cash > 0 ? Math.max(0, num(pay.tendered) - cash) : undefined,
             });
+            display.current?.postMessage({ type: 'thanks', total: num(r.data.total), change: cash > 0 ? Math.max(0, num(pay.tendered) - cash) : 0 });
+            if (localStorage.getItem('printer.auto') === '1') autoPrint(r.data.id, cash > 0 ? num(pay.tendered) : undefined, cash > 0 ? Math.max(0, num(pay.tendered) - cash) : undefined);
             setLines([]);
             setPay(null);
         } catch (e) {
@@ -287,6 +335,12 @@ export default function Pos({ company, departments, customers, banks, methods, d
                     ))}
                 </select>
                 <div className="ml-auto flex items-center gap-2">
+                    <button onClick={openDrawer} className="rounded bg-white/20 px-3 py-1" title="Kirim pulsa buka laci ke printer">Buka laci</button>
+                    <button onClick={() => window.open(route('sales.pos.display'), 'pos-display', 'width=900,height=600')} className="rounded bg-white/20 px-3 py-1">Layar pelanggan</button>
+                    <label className="flex items-center gap-1 text-xs" title="Cetak ESC/POS otomatis setelah bayar (printer harus tersambung)">
+                        <input type="checkbox" defaultChecked={localStorage.getItem('printer.auto') === '1'} onChange={(e) => localStorage.setItem('printer.auto', e.target.checked ? '1' : '0')} />
+                        Cetak otomatis
+                    </label>
                     <button onClick={hold} className="rounded bg-white/20 px-3 py-1">Tunda (F5)</button>
                     <button onClick={openHeld} className="rounded bg-white/20 px-3 py-1">Tertunda ({heldTotal})</button>
                     <Link href={route('sales.pos.history')} className="rounded bg-white/20 px-3 py-1">Riwayat</Link>
@@ -334,7 +388,7 @@ export default function Pos({ company, departments, customers, banks, methods, d
                             </thead>
                             <tbody>
                                 {lines.map((l) => (
-                                    <tr key={l.uid} className="border-t">
+                                    <Fragment key={l.uid}><tr className="border-t">
                                         <td className="px-3 py-2">
                                             {l.label}
                                             {l.stock !== null && <span className="ml-2 text-xs text-gray-500">stok {l.stock}</span>}
@@ -361,6 +415,8 @@ export default function Pos({ company, departments, customers, banks, methods, d
                                             <button className="text-red-600" onClick={() => setLines((prev) => prev.filter((x) => x.uid !== l.uid))}>Hapus</button>
                                         </td>
                                     </tr>
+                                    {l.track_serial && <SerialRow colSpan={6} itemId={l.item_id} mode="stock" departmentId={departmentId} value={l.serials ?? []} onChange={(v) => patchLine(l.uid, { serials: v })} />}
+                                    </Fragment>
                                 ))}
                                 {lines.length === 0 && (
                                     <tr>

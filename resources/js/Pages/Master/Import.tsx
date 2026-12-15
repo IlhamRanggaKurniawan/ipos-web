@@ -10,6 +10,7 @@ export default function Import({ entities, kinds, max_rows }: { entities: Tab[];
     const [kind, setKind] = useState(kinds[0].slug);
     const [file, setFile] = useState<File | null>(null);
     const [busy, setBusy] = useState(false);
+    const [create, setCreate] = useState(false);
     const cfg = kinds.find((k) => k.slug === kind)!;
     const errors: string[] = page.flash?.import_errors ?? [];
     const total: number = page.flash?.import_error_total ?? errors.length;
@@ -17,7 +18,7 @@ export default function Import({ entities, kinds, max_rows }: { entities: Tab[];
     const submit = () => {
         if (!file) return;
         setBusy(true);
-        router.post(route('master.import.store', kind), { file }, { forceFormData: true, preserveScroll: true, onFinish: () => setBusy(false) });
+        router.post(route('master.import.store', kind), { file, create_master: create ? 1 : 0 }, { forceFormData: true, preserveScroll: true, onFinish: () => setBusy(false) });
     };
 
     return (
@@ -34,6 +35,11 @@ export default function Import({ entities, kinds, max_rows }: { entities: Tab[];
                         <a href={route('master.import.template', kind)} className="text-indigo-600">Unduh templat</a>
                     </div>
                     <p className="text-sm text-gray-600">Kolom: {cfg.columns.join(', ')}. {cfg.help} Maksimal {max_rows} baris. Bila ada satu baris salah, tidak ada yang disimpan.</p>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} />
+                        Buat otomatis jenis, merek, satuan, dan grup yang belum ada
+                    </label>
+                    <p className="text-xs text-gray-500">Judul kolom lain yang umum dikenali (mis. "Kode Barang", "Harga Beli", "Telp", "Merk"), sehingga ekspor Excel dari program lama dapat dicoba langsung; kolom yang tidak ada dianggap kosong. Kecocokan dengan ekspor iPos 3.x belum diverifikasi.</p>
                     <div className="flex items-center gap-3">
                         <input type="file" accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
                         <button disabled={!file || busy} onClick={submit} className="rounded bg-indigo-600 px-4 py-1 text-sm text-white disabled:opacity-50">Impor</button>

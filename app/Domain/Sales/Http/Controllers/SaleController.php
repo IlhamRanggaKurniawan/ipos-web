@@ -6,6 +6,7 @@ use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Master\Models\Bank;
 use App\Domain\Master\Models\Customer;
 use App\Domain\Master\Models\CustomerGroup;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Master\Models\Salesperson;
 use App\Domain\Orders\Models\SaleOrder;
 use App\Domain\Sales\Models\CustomerPoint;
@@ -134,8 +135,11 @@ class SaleController extends Controller
             'discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
+            'lines.*.order_line_id' => ['nullable', 'integer'],
             'lines.*.item_id' => ['required', TenantRule::exists('items')],
             'lines.*.unit_id' => ['required', TenantRule::exists('units')],
+            'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
             'lines.*.price' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
             'lines.*.disc1' => ['nullable', 'numeric', 'between:0,100'],
@@ -187,10 +191,17 @@ class SaleController extends Controller
     private function fromOrder(int $orderId): array
     {
         $o = SaleOrder::query()->with(['lines', 'deposits'])->findOrFail($orderId);
-        abort_if($o->status !== 'open', 403, 'Pesanan sudah menjadi faktur.');
+        abort_if(! in_array($o->status, ['open', 'partial'], true), 403, 'Pesanan sudah menjadi faktur.');
 
         $doc = $this->orderDoc($o);
-        $doc['lines'] = $o->lines->map(fn ($l) => $this->lineData($l, $this->unitsFor($o->lines->pluck('item_id')->all())))->values()->all();
+        $units = $this->unitsFor($o->lines->pluck('item_id')->all());
+        $doc['lines'] = $o->lines->filter(fn ($l) => bccomp($l->qty, $l->qty_done, 4) > 0)->map(function ($l) use ($units) {
+            $row = $this->lineData($l, $units);
+            $row['qty'] = Decimal::trim(bcsub($l->qty, $l->qty_done, 4)); // hanya sisa yang belum difakturkan
+            $row['order_line_id'] = (string) $l->id;
+
+            return $row;
+        })->values()->all();
 
         return $doc + ['payments' => [['method' => 'cash', 'bank_id' => '', 'amount' => '']]];
     }
@@ -200,7 +211,7 @@ class SaleController extends Controller
         return [
             'date' => now()->toDateString(), 'customer_id' => (string) $o->customer_id, 'department_id' => (string) $o->department_id,
             'due_days' => '', 'discount' => Decimal::trim($o->discount), 'memo' => $o->memo ?? '', 'salespeople' => [], 'redeem_points' => '',
-            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim($o->depositTotal()),
+            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim(bcsub($o->depositTotal(), $o->deposit_used, 2)),
         ];
     }
 
@@ -211,12 +222,13 @@ class SaleController extends Controller
 
     private function lineData($l, $units): array
     {
-        $item = Item::query()->find($l->item_id, ['id', 'code', 'name']);
+        $item = Item::query()->find($l->item_id, ['id', 'code', 'name', 'track_serial']);
 
         return [
             'item_id' => (string) $l->item_id, 'label' => $item->code.' - '.$item->name, 'unit_id' => (string) $l->unit_id,
             'qty' => Decimal::trim($l->qty), 'price' => Decimal::trim($l->price), 'disc1' => Decimal::trim($l->disc1), 'disc2' => Decimal::trim($l->disc2),
             'disc3' => Decimal::trim($l->disc3), 'line_discount' => Decimal::trim($l->line_discount),
+            'track_serial' => (bool) $item->track_serial, 'serials' => [],
             'units' => $units->get($l->item_id, collect())->map(fn ($u) => ['unit_id' => $u->unit_id, 'name' => $u->unit->name])->values()->all(),
         ];
     }
@@ -227,8 +239,9 @@ class SaleController extends Controller
         $redeemed = abs((int) CustomerPoint::query()->where('sale_id', $s->id)->where('type', 'redeem')->sum('points'));
 
         $itemIds = $s->lines->pluck('item_id')->unique()->all();
-        $items = Item::query()->whereIn('id', $itemIds)->get(['id', 'code', 'name'])->keyBy('id');
+        $items = Item::query()->whereIn('id', $itemIds)->get(['id', 'code', 'name', 'track_serial'])->keyBy('id');
         $units = ItemUnit::query()->whereIn('item_id', $itemIds)->with('unit:id,name')->get()->groupBy('item_id');
+        $serials = SerialLedger::forSource('sale', $s->id);
 
         return [
             'id' => $s->id,
@@ -243,7 +256,7 @@ class SaleController extends Controller
             'redeem_points' => $redeemed > 0 ? (string) $redeemed : '',
             'order_id' => $s->order_id ? (string) $s->order_id : '',
             'order_number' => $s->order_id ? (string) SaleOrder::query()->whereKey($s->order_id)->value('number') : '',
-            'deposit' => Decimal::trim($s->deposit_applied),
+            'deposit' => Decimal::trim($s->order_id ? bcadd(bcsub((string) (SaleOrder::query()->whereKey($s->order_id)->first()?->depositTotal() ?? '0'), (string) (SaleOrder::query()->whereKey($s->order_id)->value('deposit_used') ?? '0'), 2), $s->deposit_applied, 2) : '0'),
             'lines' => $s->lines->map(fn ($l) => [
                 'item_id' => (string) $l->item_id,
                 'label' => $items[$l->item_id]->code.' - '.$items[$l->item_id]->name,
@@ -254,6 +267,9 @@ class SaleController extends Controller
                 'disc2' => Decimal::trim($l->disc2),
                 'disc3' => Decimal::trim($l->disc3),
                 'line_discount' => Decimal::trim($l->line_discount),
+                'order_line_id' => $l->order_line_id ? (string) $l->order_line_id : '',
+                'track_serial' => (bool) $items[$l->item_id]->track_serial,
+                'serials' => $serials[(string) $l->id] ?? [],
                 'units' => $units->get($l->item_id, collect())->map(fn ($u) => ['unit_id' => $u->unit_id, 'name' => $u->unit->name])->values()->all(),
             ])->values()->all(),
             'payments' => $s->payments->map(fn ($p) => [

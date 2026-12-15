@@ -6,11 +6,13 @@ use App\Domain\Master\Actions\DeleteItem;
 use App\Domain\Master\Actions\SaveItem;
 use App\Domain\Master\Http\Requests\ItemRequest;
 use App\Domain\Master\MasterEntities;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Master\Models\Brand;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemCategory;
 use App\Domain\Master\Models\Unit;
 use App\Http\Controllers\Controller;
+use App\Support\Tenancy\TenantRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,6 +79,7 @@ class ItemController extends Controller
             'name' => $i->name,
             'type' => $i->type,
             'has_image' => (bool) $i->image_path,
+            'track_serial' => (bool) $i->track_serial,
             'base_unit_id' => $i->base_unit_id,
             'units' => $i->units->map(fn ($u) => [
                 'unit_id' => $u->unit_id,
@@ -85,6 +88,17 @@ class ItemController extends Controller
                 'barcode' => $u->barcode,
             ])->all(),
         ])->all());
+    }
+
+    /** Serial yang tersedia di sebuah gudang (untuk memilih serial saat menjual atau meretur beli). */
+    public function serials(Request $request, int $id): JsonResponse
+    {
+        abort_unless(Gate::any(['sales.sale.create', 'sales.sale.update', 'sales.pos.create', 'purchasing.purchase_return.create', 'purchasing.purchase_return.update']), 403);
+
+        $data = $request->validate(['department_id' => ['required', TenantRule::exists('departments')], 'q' => ['nullable', 'string', 'max:100']]);
+        Item::query()->findOrFail($id);
+
+        return response()->json(SerialLedger::available($id, (int) $data['department_id'], (string) ($data['q'] ?? '')));
     }
 
     public function create(): Response

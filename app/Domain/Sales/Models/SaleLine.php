@@ -12,6 +12,7 @@ class SaleLine extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'order_line_id',
         'sale_id', 'item_id', 'unit_id', 'qty', 'qty_base', 'price', 'disc1', 'disc2', 'disc3',
         'line_discount', 'gross', 'net', 'total', 'cogs',
     ];

@@ -1,9 +1,10 @@
+import SerialRow from '@/Components/SerialRow';
 import ItemPicker, { LookupItem } from '@/Components/ItemPicker';
 import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useEffect, useState } from 'react';
 
 type Line = {
     item_id: string;
@@ -11,6 +12,8 @@ type Line = {
     unit_id: string;
     qty: string;
     purchase_line_id: string;
+    track_serial?: boolean;
+    serials?: string[];
     units: { unit_id: number; name: string }[];
 };
 type Doc = {
@@ -76,7 +79,7 @@ export default function Form({ doc, suppliers, departments, banks, entities }: P
     const addLine = (it: LookupItem) =>
         form.setData('lines', [
             ...data.lines,
-            { item_id: String(it.id), label: `${it.code} - ${it.name}`, unit_id: String(it.base_unit_id), qty: '1', purchase_line_id: '', units: it.units },
+            { item_id: String(it.id), label: `${it.code} - ${it.name}`, unit_id: String(it.base_unit_id), qty: '1', purchase_line_id: '', track_serial: it.track_serial, serials: [], units: it.units },
         ]);
 
     const setLine = (i: number, p: Partial<Line>) => form.setData('lines', patch(data.lines, i, p));
@@ -186,7 +189,7 @@ export default function Form({ doc, suppliers, departments, banks, entities }: P
                             </thead>
                             <tbody>
                                 {data.lines.map((l, i) => (
-                                    <tr key={i}>
+                                    <Fragment key={i}><tr>
                                         <td className="pr-2">{l.label}</td>
                                         <td className="pr-2">
                                             <select className={inp} value={l.unit_id} disabled={l.purchase_line_id !== ''}
@@ -203,6 +206,8 @@ export default function Form({ doc, suppliers, departments, banks, entities }: P
                                             <button type="button" className={small} onClick={() => form.setData('lines', data.lines.filter((_, x) => x !== i))}>Hapus</button>
                                         </td>
                                     </tr>
+                                    {l.track_serial && <SerialRow colSpan={4} itemId={l.item_id} mode="stock" departmentId={data.department_id} value={l.serials ?? []} onChange={(v) => setLine(i, { serials: v })} />}
+                                    </Fragment>
                                 ))}
                                 {data.lines.length === 0 && (
                                     <tr>

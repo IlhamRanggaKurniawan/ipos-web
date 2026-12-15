@@ -48,6 +48,10 @@ final class SaveItem
             $this->fail('units', 'Satuan dasar tidak dapat diubah karena item sudah memiliki pergerakan stok.');
         }
 
+        if ($item && $item->track_serial !== ($d['type'] === 'goods' && ! empty($d['track_serial'])) && StockMovement::query()->where('item_id', $item->id)->exists()) {
+            $this->fail('track_serial', 'Pelacakan serial tidak dapat diubah karena item sudah memiliki pergerakan stok.');
+        }
+
         foreach (['cost_price', 'disc1', 'disc2', 'disc3', 'min_stock'] as $k) {
             $d[$k] = $d[$k] ?? 0;
         }

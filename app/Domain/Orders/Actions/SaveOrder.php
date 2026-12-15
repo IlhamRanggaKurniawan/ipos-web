@@ -45,7 +45,7 @@ final class SaveOrder
                 $order = $cfg['model']::query()->lockForUpdate()->findOrFail($order->id);
 
                 if ($order->status !== 'open') {
-                    StockLedger::fail('Pesanan sudah menjadi faktur dan tidak dapat diubah.', 'order');
+                    StockLedger::fail('Pesanan sudah (sebagian) difakturkan dan tidak dapat diubah.', 'order');
                 }
             }
 
@@ -120,7 +120,7 @@ final class SaveOrder
             $order = self::config($kind)['model']::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status !== 'open') {
-                StockLedger::fail('Pesanan sudah menjadi faktur; batalkan fakturnya terlebih dahulu.', 'order');
+                StockLedger::fail('Pesanan sudah (sebagian) difakturkan; batalkan fakturnya terlebih dahulu.', 'order');
             }
 
             $this->unpostDeposits($kind, $order);

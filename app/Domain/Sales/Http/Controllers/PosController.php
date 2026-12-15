@@ -5,7 +5,10 @@ namespace App\Domain\Sales\Http\Controllers;
 use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Inventory\Models\StockBalance;
 use App\Domain\Master\Models\Bank;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Master\Models\Customer;
+use App\Support\Escpos\Escpos;
+use App\Support\Escpos\ReceiptEscpos;
 use App\Domain\Master\Models\CustomerGroup;
 use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\Item;
@@ -95,6 +98,8 @@ class PosController extends Controller
             'unit_id' => (string) $unitId,
             'qty' => '1',
             'type' => $item->type,
+            'track_serial' => (bool) $item->track_serial,
+            'serials' => [],
             'stock' => $stock,
             'units' => $units->map(fn ($u) => ['unit_id' => $u->unit_id, 'name' => $u->unit->name])->values()->all(),
         ] + Quote::for($item, $unitId, '1', $customerId));
@@ -214,6 +219,10 @@ class PosController extends Controller
         $data = $request->validate([
             'note' => ['nullable', 'string', 'max:200'],
             'lines.*.label' => ['required', 'string', 'max:300'],
+            'lines.*.track_serial' => ['nullable', 'boolean'],
+            'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
+
             'lines.*.units' => ['nullable', 'array'],
             'lines.*.units.*.unit_id' => ['required', 'integer'],
             'lines.*.units.*.name' => ['required', 'string', 'max:100'],
@@ -225,7 +234,7 @@ class PosController extends Controller
             'payload' => [
                 'customer_id' => $data['customer_id'],
                 'department_id' => $data['department_id'],
-                'lines' => array_map(fn ($l) => Arr::only($l, ['item_id', 'unit_id', 'qty', 'label', 'units']), $data['lines']),
+                'lines' => array_map(fn ($l) => Arr::only($l, ['item_id', 'unit_id', 'qty', 'label', 'units', 'serials', 'track_serial']), $data['lines']),
             ],
         ]);
 
@@ -266,13 +275,15 @@ class PosController extends Controller
             'lines.*.item_id' => ['required', TenantRule::exists('items')],
             'lines.*.unit_id' => ['required', TenantRule::exists('units')],
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
+            'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
         ];
     }
 
     /** Hanya item, satuan, dan jumlah; harga dan diskon tidak pernah diterima dari browser kasir. */
     private function cleanLines(array $lines): array
     {
-        return array_map(fn ($l) => Arr::only($l, ['item_id', 'unit_id', 'qty']), $lines);
+        return array_map(fn ($l) => Arr::only($l, ['item_id', 'unit_id', 'qty', 'serials']), $lines);
     }
 
     private function level(int $customerId): int
@@ -282,6 +293,38 @@ class PosController extends Controller
         return (int) ($groupId ? CustomerGroup::query()->whereKey($groupId)->value('level') : 1) ?: 1;
     }
 
+    /** Struk dalam byte ESC/POS (base64) untuk dikirim browser ke printer termal. */
+    public function escpos(Request $request, int $id): JsonResponse
+    {
+        Gate::authorize('sales.pos.view');
+
+        $o = $request->validate([
+            'cols' => ['nullable', 'integer', 'between:20,64'], 'drawer' => ['nullable', 'boolean'],
+            'tendered' => ['nullable', 'numeric', 'min:0'], 'change' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $sale = Sale::query()->findOrFail($id);
+        $bytes = ReceiptEscpos::render($this->receiptData($sale), (int) ($o['cols'] ?? 32), (bool) ($o['drawer'] ?? false),
+            isset($o['tendered']) ? (string) $o['tendered'] : null, isset($o['change']) ? (string) $o['change'] : null);
+
+        return response()->json(['data' => base64_encode($bytes)]);
+    }
+
+    /** Layar pelanggan: halaman pasif yang menampilkan keranjang dari jendela kasir (BroadcastChannel). */
+    public function display(): Response
+    {
+        Gate::authorize('sales.pos.view');
+
+        return Inertia::render('Sales/Pos/Display', ['company' => Company::query()->find(CurrentCompany::id())?->name]);
+    }
+
+    /** Perintah buka laci uang (tanpa mencetak). */
+    public function drawer(): JsonResponse
+    {
+        Gate::authorize('sales.pos.create');
+
+        return response()->json(['data' => base64_encode((new Escpos(32))->drawer()->bytes())]);
+    }
+
     private function receiptData(Sale $sale): array
     {
         $sale->load(['lines', 'payments', 'customer', 'department']);
@@ -289,6 +332,7 @@ class PosController extends Controller
         $items = Item::withTrashed()->whereIn('id', $sale->lines->pluck('item_id'))->pluck('name', 'id');
         $units = Unit::withTrashed()->whereIn('id', $sale->lines->pluck('unit_id'))->pluck('name', 'id');
         $company = Company::query()->find(CurrentCompany::id());
+        $serials = SerialLedger::forSource('sale', $sale->id);
 
         return [
             'id' => $sale->id,
@@ -305,6 +349,7 @@ class PosController extends Controller
                 'unit' => $units[$l->unit_id] ?? '',
                 'price' => Decimal::trim($l->price),
                 'total' => $l->total,
+                'serials' => $serials[(string) $l->id] ?? [],
             ])->all(),
             'gross_total' => $sale->gross_total,
             'discount' => bcsub($sale->gross_total, $sale->total, 2),

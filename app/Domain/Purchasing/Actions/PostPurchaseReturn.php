@@ -5,6 +5,7 @@ namespace App\Domain\Purchasing\Actions;
 use App\Domain\Accounting\Actions\PostJournal;
 use App\Domain\Accounting\Models\AccountSetting;
 use App\Domain\Accounting\PaymentMethods;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Inventory\Actions\ConsumeStockFifo;
 use App\Domain\Inventory\Actions\UnpostSource;
 use App\Domain\Inventory\Models\StockMovement;
@@ -87,6 +88,10 @@ final class PostPurchaseReturn
                 $movement = $this->consume->handle(
                     $l['item_id'], $deptId, $doc->date, $l['qty_base'], 'purchase_return', $doc->id, null, $preferLayer,
                 );
+
+                if ($l['item']->track_serial) {
+                    SerialLedger::returnOut($l['item_id'], $deptId, $l['input']['serials'] ?? [], $l['qty_base'], 'purchase_return', $doc->id, null);
+                }
 
                 $doc->lines()->create([
                     'item_id' => $l['item_id'],

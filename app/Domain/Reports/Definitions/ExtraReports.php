@@ -21,6 +21,7 @@ final class ExtraReports
             'sales-by-supplier' => ['title' => 'Penjualan per Supplier', 'group' => 'Penjualan', 'filters' => [...$range, Kit::select('supplier_id', 'Supplier', 'suppliers')], 'run' => fn (array $f) => self::bySupplier($f)],
             'customer-points' => ['title' => 'Saldo Poin Pelanggan', 'group' => 'Master', 'filters' => [...$range, Kit::text()], 'run' => fn (array $f) => self::points($f)],
             'profit-by-item' => ['title' => 'Analisa Laba per Item', 'group' => 'Keuangan', 'filters' => [...$range, Kit::select('department_id', 'Departemen', 'departments'), Kit::text()], 'run' => fn (array $f) => self::profit($f)],
+            'item-serials' => ['title' => 'Nomor Serial Item', 'group' => 'Persediaan', 'filters' => [Kit::select('department_id', 'Departemen', 'departments'), Kit::select('status', 'Status', 'serial_status'), Kit::text()], 'run' => fn (array $f) => self::serials($f)],
             'worksheet' => ['title' => 'Neraca Lajur', 'group' => 'Keuangan', 'filters' => $range, 'run' => fn (array $f) => self::worksheet($f)],
         ];
     }
@@ -97,6 +98,20 @@ final class ExtraReports
         return new ReportResult([
             Kit::col('supplier', 'Supplier'), Kit::col('qty', 'Qty terjual (dasar)', 'qty'), Kit::col('sales', 'Nilai penjualan (alokasi)', 'money', true), Kit::col('cost', 'HPP', 'money', true),
         ], $rows, 'Dihitung dari lapisan FIFO yang terpakai; nilai penjualan dialokasikan sebanding HPP baris. Rakitan dihitung lewat komponennya.');
+    }
+
+    private static function serials(array $f): ReportResult
+    {
+        $labels = ['in_stock' => 'Di gudang', 'sold' => 'Terjual', 'returned' => 'Diretur ke supplier'];
+        $q = Kit::table('item_serials', 's', false)->join('items as i', 'i.id', '=', 's.item_id')->join('departments as d', 'd.id', '=', 's.department_id')
+            ->when(! empty($f['department_id']), fn ($w) => $w->where('s.department_id', (int) $f['department_id']))
+            ->when(! empty($f['status']) && isset($labels[$f['status']]), fn ($w) => $w->where('s.status', $f['status']));
+        Kit::like($q, (string) ($f['search'] ?? ''), ['i.code', 'i.name', 's.serial']);
+
+        $rows = $q->orderBy('i.code')->orderBy('s.serial')->limit(20000)->get(['i.code', 'i.name', 's.serial', 'd.name as dept', 's.status'])
+            ->map(fn ($r) => ['code' => $r->code, 'name' => $r->name, 'serial' => $r->serial, 'dept' => $r->dept, 'status' => $labels[$r->status] ?? $r->status])->all();
+
+        return new ReportResult([Kit::col('code', 'Kode'), Kit::col('name', 'Item'), Kit::col('serial', 'Nomor serial'), Kit::col('dept', 'Gudang'), Kit::col('status', 'Status')], $rows);
     }
 
     private static function points(array $f): ReportResult

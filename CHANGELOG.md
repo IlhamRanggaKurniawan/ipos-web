@@ -591,3 +591,39 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Dicek manual: simbol Code 128 untuk 'A' dan '123456' sesuai perhitungan checksum; unggah gambar PNG, penyajian 200 image/png, item perusahaan lain 404, berkas berisi teks yang menyamar sebagai PNG ditolak, hapus gambar membersihkan berkas; halaman barcode menghasilkan jumlah label sesuai salinan; import item/pelanggan/supplier valid tersimpan, berkas bermasalah melaporkan semua galat per baris dan tidak menyimpan apa pun (di-rollback); halaman import, templat, dan dashboard menjawab 200. Grafik dashboard belum dicek dengan data transaksi (data uji kosong) dan belum dilihat di peramban.
+
+## [020] 2026-12-17 - P3 dan penutup P2: multi serial, ESC/POS, laci uang, layar pelanggan, tema; pesanan bertahap; poin retur; import lanjutan
+
+### Perubahan
+- Multi serial: item bertanda "Lacak nomor serial" wajib menyebut serial satu per satu pada pembelian, penjualan, kasir, retur jual, dan retur beli. Serial punya status (di gudang, terjual, diretur ke supplier) dan riwayat peristiwa; pembatalan dokumen membalik peristiwa terakhir saja. Laporan baru "Nomor Serial Item".
+- Cetak struk ESC/POS langsung dari browser (Web Serial atau WebUSB) atau unduh .bin; perintah buka laci uang; layar pelanggan (jendela kedua) di kasir; cetak otomatis setelah bayar (opsional).
+- Tema: terang/gelap dan lima warna aksen, tersimpan per browser (Profil).
+- Pesanan jual/beli dapat difakturkan bertahap (status Terbuka, Sebagian, Sudah difakturkan); DP dipakai berurutan.
+- Retur jual membalik poin pelanggan sebanding nilai yang diretur.
+- Import Excel: opsi membuat otomatis jenis, merek, satuan, dan grup; judul kolom alternatif dikenali; kolom opsional boleh tidak ada.
+
+### Berkas
+- Ditambah: app/Domain/Inventory/{SerialLedger.php,Models/ItemSerial.php,Models/ItemSerialEvent.php}, app/Domain/Orders/Actions/OrderFulfillment.php, app/Support/Escpos/{Escpos,ReceiptEscpos}.php, resources/js/{Components/SerialRow.tsx,lib/printer.ts,lib/theme.ts,Pages/Sales/Pos/Display.tsx,Pages/Profile/Partials/ThemeForm.tsx}, tiga migrasi.
+- Diubah: ReceiveStock, ConsumeStockFifo, UnpostSource, PostPurchase, PostPurchaseReturn, PostSale, PostSaleReturn, SaleLines, SaveItem, ItemController, PosController, SaleController, SaleReturnController, PurchaseDocumentController, MasterImport, ImportController, ExtraReports, ReportRegistry, routes/web.php, resources/css/app.css, resources/views/app.blade.php, form beli/jual/retur/kasir/struk/item/import.
+
+### Database
+- 2026_12_17_100001_create_item_serials_tables (item_serials, item_serial_events); 2026_12_17_110001_add_return_to_point_ledger; 2026_12_17_120001_add_partial_order_fulfillment (qty_done, deposit_used, order_line_id, status partial). Rollback: ya.
+
+### Aturan bisnis dan konfigurasi
+- BR-06 tetap: serial tidak mengubah aturan stok. Jumlah satuan dasar harus bilangan bulat dan sama dengan jumlah serial; serial unik per item (tanpa membedakan huruf besar/kecil) di satu perusahaan; penjualan hanya memakai serial yang ada di gudang transaksi; retur jual hanya untuk serial dari penjualan asal; retur beli hanya serial yang ada di gudang.
+- Pembatasan: item ber-serial ditolak pada stok awal, penyesuaian, opname, transfer, dan sebagai komponen rakitan (dokumen tersebut belum mendukung serial). Pelacakan serial tidak dapat diubah setelah item punya pergerakan stok. Serial tidak ada di import Excel.
+- Retur beli: serial disimpan per item; dua baris item sama pada satu retur beli berbagi daftar serial saat diubah.
+- Pesanan: faktur harus menyebut baris pesanan (order_line_id) agar jumlah terlacak; item dan satuan harus sama dengan baris pesanan; faktur yang menuntaskan pesanan ditolak bila DP masih tersisa. Faktur tanpa order_line_id dari pesanan tidak menuntaskannya. Pesanan yang sudah sebagian difakturkan tidak dapat diubah atau dibatalkan sebelum fakturnya dibatalkan.
+- Poin: poin diperoleh dibalik kumulatif = lantai(poin x nilai diretur / total faktur), dibatasi saldo pelanggan; poin yang ditukar tidak dikembalikan [VERIFIKASI].
+- ESC/POS: perintah standar (ESC @, ESC a, ESC E, GS !, GS V, ESC p pin 2) dengan teks ASCII; kecocokan dengan merek printer tertentu belum diuji. Web Serial/WebUSB hanya di Chrome/Edge pada HTTPS atau localhost; izin perangkat diberikan pengguna per browser. Layar pelanggan bekerja antar-jendela pada browser yang sama (BroadcastChannel), bukan antar-komputer.
+- Tema gelap memakai inversi warna (filter CSS); aksen menimpa kelas indigo. Pilihan tersimpan di localStorage.
+- Import iPos 3.x: tidak ada pembaca format asli; hanya judul kolom Excel umum yang dikenali [VERIFIKASI].
+- Izin baru: report.item_serials.view (otomatis lewat katalog laporan). PPN tetap tidak diimplementasikan.
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual (di-rollback): beli tanpa/ganda/duplikat serial ditolak; jual serial tidak ada atau sudah terjual ditolak; pembatalan pembelian saat serialnya terjual ditolak; retur jual dengan serial asing ditolak; retur jual/beli dan pembatalannya memulihkan status; stok awal item ber-serial ditolak; halaman ubah beli/jual/retur dan daftar serial menjawab 200; struk kasir memuat serial; byte ESC/POS diawali ESC @ dan berakhir pulsa laci; layar pelanggan dan buka laci menjawab 200; poin retur sebagian dan penuh serta pembatalannya; pesanan bertahap (jual dan beli): sisa melebihi ditolak, DP sisa pada faktur penuntas ditolak, pembatalan faktur membuka kembali sisa dan DP; import dengan judul alternatif dan master otomatis, termasuk pembatalan master saat ada baris salah. Belum diuji pada printer fisik, laci, atau layar kedua, dan tampilan React belum dilihat di peramban (hanya tsc dan build).

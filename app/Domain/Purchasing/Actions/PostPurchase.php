@@ -7,8 +7,10 @@ use App\Domain\Accounting\Models\AccountSetting;
 use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Inventory\Actions\ReceiveStock;
 use App\Domain\Inventory\Actions\UnpostSource;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Inventory\StockDocumentLines;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Orders\Actions\OrderFulfillment;
 use App\Domain\Orders\Models\PurchaseOrder;
 use App\Domain\Purchasing\Models\Payable;
 use App\Domain\Purchasing\Models\Purchase;
@@ -45,11 +47,8 @@ final class PostPurchase
             }
 
             $order = $this->order($data['order_id'] ?? null, (int) $data['supplier_id']);
-            $deposit = $order ? $order->depositTotal() : '0';
-
-            if (bccomp($deposit, $calc['total'], 2) > 0) {
-                StockLedger::fail("DP pesanan ({$deposit}) melebihi total faktur ({$calc['total']}).", 'order_id');
-            }
+            $fulfil = $order ? OrderFulfillment::prepare('purchase', $order, $lines, $calc['total']) : null;
+            $deposit = $fulfil['deposit'] ?? '0';
 
             $doc ??= new Purchase();
             $doc->fill([
@@ -81,7 +80,7 @@ final class PostPurchase
                 $row = $calc['rows'][$i];
                 $in = $l['input'];
 
-                $line = $doc->lines()->create([
+                $createdLines[$i] = $line = $doc->lines()->create([
                     'item_id' => $l['item_id'],
                     'unit_id' => $l['unit_id'],
                     'qty' => $l['qty'],
@@ -98,9 +97,16 @@ final class PostPurchase
                 $this->receive->handle(
                     $l['item_id'], $deptId, $doc->date, $l['qty_base'], $row['unit_cost'], 'purchase', $doc->id, $line->id,
                 );
+
+                if ($l['item']->track_serial) {
+                    SerialLedger::receive($l['item_id'], $deptId, $in['serials'] ?? [], $l['qty_base'], 'purchase', $doc->id, $line->id);
+                }
             }
 
-            $order?->forceFill(['status' => 'invoiced'])->save();
+            if ($order) {
+                $createdLines ??= [];
+                OrderFulfillment::apply('purchase', $order, $fulfil, $createdLines, $lines);
+            }
 
             $this->postJournal($doc);
 
@@ -142,9 +148,7 @@ final class PostPurchase
 
         $this->unpost->handle('purchase', $doc->id); // ditolak bila barangnya sudah terpakai (BR-06)
 
-        if ($doc->order_id) {
-            PurchaseOrder::query()->whereKey($doc->order_id)->update(['status' => 'open']);
-        }
+        OrderFulfillment::release('purchase', $doc, $doc->lines()->get(['id', 'qty', 'order_line_id']));
 
         $payable?->delete();
         $doc->lines()->delete();
@@ -188,7 +192,7 @@ final class PostPurchase
             StockLedger::fail('Pesanan beli tidak ditemukan.', 'order_id');
         }
 
-        if ($order->status !== 'open') {
+        if (! in_array($order->status, ['open', 'partial'], true)) {
             StockLedger::fail("Pesanan {$order->number} sudah menjadi faktur.", 'order_id');
         }
 

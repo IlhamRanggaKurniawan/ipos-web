@@ -12,7 +12,7 @@ class PurchaseLine extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'purchase_id', 'item_id', 'unit_id', 'qty', 'qty_base', 'price', 'disc1', 'disc2', 'disc3', 'net', 'cost', 'unit_cost',
+        'purchase_id', 'order_line_id', 'item_id', 'unit_id', 'qty', 'qty_base', 'price', 'disc1', 'disc2', 'disc3', 'net', 'cost', 'unit_cost',
     ];
 
     protected function casts(): array

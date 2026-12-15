@@ -5,6 +5,7 @@ namespace App\Domain\Sales\Http\Controllers;
 use App\Domain\Master\Models\Bank;
 use App\Domain\Master\Models\Customer;
 use App\Domain\Master\Models\Department;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\Unit;
 use App\Domain\Sales\Actions\PostSaleReturn;
@@ -151,6 +152,23 @@ class SaleReturnController extends Controller
     }
 
     /** Baris penjualan yang masih dapat diretur (jumlah dalam satuan penjualan). */
+    /** Serial yang terjual pada baris penjualan dan belum diretur (ditambah yang diretur oleh retur yang sedang diubah). */
+    private function soldSerials(int $saleLineId, ?int $returnId): array
+    {
+        return \Illuminate\Support\Facades\DB::table('item_serials as s')
+            ->join('item_serial_events as e', 'e.serial_id', '=', 's.id')
+            ->where('s.company_id', \App\Support\Tenancy\CurrentCompany::id())
+            ->where('e.type', 'issue')->where('e.source_type', 'sale')->where('e.line_id', $saleLineId)
+            ->where(function ($q) use ($returnId) {
+                $q->where('s.status', 'sold');
+
+                if ($returnId) {
+                    $q->orWhereExists(fn ($x) => $x->selectRaw('1')->from('item_serial_events as r')->whereColumn('r.serial_id', 's.id')
+                        ->where('r.type', 'return_in')->where('r.source_type', 'sale_return')->where('r.source_id', $returnId));
+                }
+            })->orderBy('s.serial')->pluck('s.serial')->all();
+    }
+
     public function saleLines(Request $request): JsonResponse
     {
         abort_unless(Gate::any(['sales.sale_return.create', 'sales.sale_return.update']), 403);
@@ -167,10 +185,12 @@ class SaleReturnController extends Controller
             ? SaleReturnLine::query()->where('return_id', $data['return_id'])->pluck('qty', 'sale_line_id')
             : collect();
 
-        $items = Item::withTrashed()->whereIn('id', $lines->pluck('item_id'))->get(['id', 'code', 'name'])->keyBy('id');
+        $items = Item::withTrashed()->whereIn('id', $lines->pluck('item_id'))->get(['id', 'code', 'name', 'track_serial'])->keyBy('id');
+        $mine = ! empty($data['return_id']) ? SerialLedger::forSource('sale_return', (int) $data['return_id']) : [];
+        $ownLineIds = ! empty($data['return_id']) ? SaleReturnLine::query()->where('return_id', $data['return_id'])->pluck('id', 'sale_line_id') : collect();
         $units = Unit::withTrashed()->whereIn('id', $lines->pluck('unit_id'))->pluck('name', 'id');
 
-        return response()->json($lines->map(function (SaleLine $l) use ($returned, $own, $items, $units) {
+        return response()->json($lines->map(function (SaleLine $l) use ($returned, $own, $items, $units, $mine, $ownLineIds, $data) {
             $left = bcsub($l->qty_base, (string) $returned->get($l->id, '0'), 4);
 
             if (bccomp($left, '0', 4) <= 0) {
@@ -179,6 +199,9 @@ class SaleReturnController extends Controller
 
             return [
                 'sale_line_id' => (string) $l->id,
+                'track_serial' => (bool) $items[$l->item_id]->track_serial,
+                'serial_options' => $items[$l->item_id]->track_serial ? $this->soldSerials($l->id, ! empty($data['return_id']) ? (int) $data['return_id'] : null) : [],
+                'serials' => $mine[(string) ($ownLineIds[$l->id] ?? 0)] ?? [],
                 'label' => $items[$l->item_id]->code.' - '.$items[$l->item_id]->name,
                 'unit' => $units[$l->unit_id] ?? '',
                 'sold' => Decimal::trim($l->qty),
@@ -201,6 +224,8 @@ class SaleReturnController extends Controller
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.sale_line_id' => ['required', Rule::exists('sale_lines', 'id')->where('company_id', CurrentCompany::id())],
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
+            'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
         ];
     }
 

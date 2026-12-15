@@ -1,8 +1,9 @@
+import SerialRow from '@/Components/SerialRow';
 import ItemPicker, { LookupItem } from '@/Components/ItemPicker';
 import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { FormEvent } from 'react';
+import { FormEvent, Fragment } from 'react';
 
 type Line = {
     item_id: string;
@@ -13,6 +14,9 @@ type Line = {
     disc1: string;
     disc2: string;
     disc3: string;
+    order_line_id?: string;
+    track_serial?: boolean;
+    serials?: string[];
     units: { unit_id: number; name: string }[];
 };
 type Doc = {
@@ -81,7 +85,7 @@ export default function Form({ doc, suppliers, departments, banks, methods, defa
     const addLine = (it: LookupItem) =>
         form.setData('lines', [
             ...data.lines,
-            { item_id: String(it.id), label: `${it.code} - ${it.name}`, unit_id: String(it.base_unit_id), qty: '1', price: '', disc1: '', disc2: '', disc3: '', units: it.units },
+            { item_id: String(it.id), label: `${it.code} - ${it.name}`, unit_id: String(it.base_unit_id), qty: '1', price: '', disc1: '', disc2: '', disc3: '', units: it.units, track_serial: it.track_serial, serials: [] },
         ]);
 
     const setLine = (i: number, p: Partial<Line>) => form.setData('lines', patch(data.lines, i, p));
@@ -193,7 +197,7 @@ export default function Form({ doc, suppliers, departments, banks, methods, defa
                             </thead>
                             <tbody>
                                 {data.lines.map((l, i) => (
-                                    <tr key={i}>
+                                    <Fragment key={i}><tr>
                                         <td className="pr-2">{l.label}</td>
                                         <td className="pr-2">
                                             <select className={cell} value={l.unit_id} onChange={(e) => setLine(i, { unit_id: e.target.value })}>
@@ -212,6 +216,8 @@ export default function Form({ doc, suppliers, departments, banks, methods, defa
                                             <button type="button" className={small} onClick={() => form.setData('lines', data.lines.filter((_, x) => x !== i))}>Hapus</button>
                                         </td>
                                     </tr>
+                                    {l.track_serial && <SerialRow colSpan={9} itemId={l.item_id} mode="free" value={l.serials ?? []} onChange={(v) => setLine(i, { serials: v })} />}
+                                    </Fragment>
                                 ))}
                                 {data.lines.length === 0 && (
                                     <tr>
@@ -225,7 +231,7 @@ export default function Form({ doc, suppliers, departments, banks, methods, defa
                     <div className="space-y-1 text-right text-sm">
                         <div>Subtotal: <span className="font-medium">{rupiah(subtotal)}</span></div>
                         <div>Potongan faktur: <span className="font-medium">{rupiah(num(data.discount))}</span></div>
-                        {num(data.deposit ?? '0') > 0 && data.order_id && <div>DP pesanan {data.order_number}: <span className="font-medium">-{rupiah(num(data.deposit ?? '0'))}</span></div>}
+                        {num(data.deposit ?? '0') > 0 && data.order_id && <div>DP pesanan {data.order_number} (tersedia): <span className="font-medium">-{rupiah(Math.min(num(data.deposit ?? '0'), total))}</span></div>}
                         <div>Total (perkiraan): <span className="text-base font-semibold">{rupiah(total)}</span></div>
                     </div>
                 </section>

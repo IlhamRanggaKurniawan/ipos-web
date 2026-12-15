@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
+        <script>document.documentElement.dataset.theme = localStorage.getItem('ui.theme') || 'light'; document.documentElement.dataset.accent = localStorage.getItem('ui.accent') || 'indigo';</script>
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <!-- Fonts -->

@@ -56,9 +56,9 @@ export default function Index({ kind, title, partyLabel, active, entities, rows,
                                     <td className="px-3 py-2">{r.party}</td>
                                     <td className="px-3 py-2 text-right">{rupiah(r.total)}</td>
                                     <td className="px-3 py-2 text-right">{rupiah(r.deposit)}</td>
-                                    <td className="px-3 py-2">{r.status === 'open' ? 'Terbuka' : 'Sudah difakturkan'}</td>
+                                    <td className="px-3 py-2">{({ open: 'Terbuka', partial: 'Sebagian difakturkan', invoiced: 'Sudah difakturkan' } as Record<string, string>)[r.status] ?? r.status}</td>
                                     <td className="space-x-3 px-3 py-2 text-right">
-                                        {r.status === 'open' && can.invoice && <a href={`${invoiceUrl}?order=${r.id}`} className="text-green-700">Jadikan faktur</a>}
+                                        {r.status !== 'invoiced' && can.invoice && <a href={`${invoiceUrl}?order=${r.id}`} className="text-green-700">Jadikan faktur</a>}
                                         {r.status === 'open' && can.update && <Link href={route(`${module}.orders.edit`, r.id)} className="text-indigo-600">Ubah</Link>}
                                         {r.status === 'open' && can.delete && (
                                             <button className="text-red-600" onClick={() => confirm(`Batalkan ${r.number}? DP akan dikembalikan (jurnal dibalik).`) && router.delete(route(`${module}.orders.destroy`, r.id), { preserveScroll: true })}>Batalkan</button>

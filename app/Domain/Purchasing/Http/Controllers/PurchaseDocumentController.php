@@ -8,6 +8,7 @@ use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemUnit;
 use App\Domain\Master\Models\Supplier;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Orders\Models\PurchaseOrder;
 use App\Domain\Purchasing\Actions\PostPurchase;
 use App\Domain\Purchasing\Actions\PostPurchaseReturn;
@@ -169,6 +170,8 @@ class PurchaseDocumentController extends Controller
                 'unit_id' => (string) $l->unit_id,
                 'qty' => Decimal::trim(Decimal::round(bcdiv(bcmul($left, $l->qty, 10), $l->qty_base, 10), 4)),
                 'purchase_line_id' => (string) $l->id,
+                'track_serial' => (bool) $items[$l->item_id]->track_serial,
+                'serials' => [],
                 'units' => $this->unitsOf($units, $l->item_id),
             ];
         })->filter()->values()->all());
@@ -201,6 +204,7 @@ class PurchaseDocumentController extends Controller
             'memo' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.item_id' => $lineExists,
+            'lines.*.order_line_id' => ['nullable', 'integer'],
             'lines.*.unit_id' => $unitExists,
         ];
 
@@ -213,6 +217,8 @@ class PurchaseDocumentController extends Controller
                 'order_id' => ['nullable', TenantRule::exists('purchase_orders')],
                 'discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
                 'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
+                'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+                'lines.*.serials.*' => ['string', 'max:100'],
                 'lines.*.price' => ['required', 'numeric', 'min:0', 'max:9999999999999'],
                 'lines.*.disc1' => ['nullable', 'numeric', 'between:0,100'],
                 'lines.*.disc2' => ['nullable', 'numeric', 'between:0,100'],
@@ -225,6 +231,8 @@ class PurchaseDocumentController extends Controller
             'refund_method' => ['required', Rule::in(array_keys(self::REFUND))],
             'bank_id' => ['nullable', 'required_if:refund_method,bank', TenantRule::exists('banks')],
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
+            'lines.*.serials' => ['nullable', 'array', 'max:2000'],
+            'lines.*.serials.*' => ['string', 'max:100'],
             'lines.*.purchase_line_id' => [
                 'nullable',
                 Rule::exists('purchase_lines', 'id')->where('company_id', CurrentCompany::id()),
@@ -256,6 +264,7 @@ class PurchaseDocumentController extends Controller
     {
         $p->load('lines');
         [$items, $units] = $this->lineLookups($p->lines->pluck('item_id')->unique()->all());
+        $serials = SerialLedger::forSource('purchase', $p->id);
 
         return [
             'id' => $p->id,
@@ -269,7 +278,7 @@ class PurchaseDocumentController extends Controller
             'supplier_invoice' => $p->supplier_invoice ?? '',
             'order_id' => $p->order_id ? (string) $p->order_id : '',
             'order_number' => $p->order_id ? (string) PurchaseOrder::query()->whereKey($p->order_id)->value('number') : '',
-            'deposit' => Decimal::trim($p->deposit_applied),
+            'deposit' => Decimal::trim($p->order_id ? bcadd(bcsub((string) (PurchaseOrder::query()->whereKey($p->order_id)->first()?->depositTotal() ?? '0'), (string) (PurchaseOrder::query()->whereKey($p->order_id)->value('deposit_used') ?? '0'), 2), $p->deposit_applied, 2) : '0'),
             'discount' => Decimal::trim($p->discount),
             'memo' => $p->memo ?? '',
             'lines' => $p->lines->map(fn ($l) => [
@@ -281,6 +290,9 @@ class PurchaseDocumentController extends Controller
                 'disc1' => Decimal::trim($l->disc1),
                 'disc2' => Decimal::trim($l->disc2),
                 'disc3' => Decimal::trim($l->disc3),
+                'order_line_id' => $l->order_line_id ? (string) $l->order_line_id : '',
+                'track_serial' => (bool) $items[$l->item_id]->track_serial,
+                'serials' => $serials[(string) $l->id] ?? [],
                 'units' => $this->unitsOf($units, $l->item_id),
             ])->values()->all(),
         ];
@@ -290,18 +302,19 @@ class PurchaseDocumentController extends Controller
     private function fromOrder(int $orderId): array
     {
         $o = PurchaseOrder::query()->with('lines')->findOrFail($orderId);
-        abort_if($o->status !== 'open', 403, 'Pesanan sudah menjadi faktur.');
+        abort_if(! in_array($o->status, ['open', 'partial'], true), 403, 'Pesanan sudah menjadi faktur.');
         [$items, $units] = $this->lineLookups($o->lines->pluck('item_id')->unique()->all());
 
         return [
             'date' => now()->toDateString(), 'supplier_id' => (string) $o->supplier_id, 'department_id' => (string) $o->department_id,
             'payment_method' => 'cash', 'bank_id' => '', 'due_days' => '', 'supplier_invoice' => '',
-            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim($o->depositTotal()),
+            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim(bcsub($o->depositTotal(), $o->deposit_used, 2)),
             'discount' => Decimal::trim($o->discount), 'memo' => $o->memo ?? '',
-            'lines' => $o->lines->map(fn ($l) => [
+            'lines' => $o->lines->filter(fn ($l) => bccomp($l->qty, $l->qty_done, 4) > 0)->map(fn ($l) => [
+                'order_line_id' => (string) $l->id,
                 'item_id' => (string) $l->item_id, 'label' => $items[$l->item_id]->code.' - '.$items[$l->item_id]->name, 'unit_id' => (string) $l->unit_id,
-                'qty' => Decimal::trim($l->qty), 'price' => Decimal::trim($l->price), 'disc1' => Decimal::trim($l->disc1),
-                'disc2' => Decimal::trim($l->disc2), 'disc3' => Decimal::trim($l->disc3), 'units' => $this->unitsOf($units, $l->item_id),
+                'qty' => Decimal::trim(bcsub($l->qty, $l->qty_done, 4)), 'price' => Decimal::trim($l->price), 'disc1' => Decimal::trim($l->disc1),
+                'disc2' => Decimal::trim($l->disc2), 'disc3' => Decimal::trim($l->disc3), 'track_serial' => (bool) $items[$l->item_id]->track_serial, 'serials' => [], 'units' => $this->unitsOf($units, $l->item_id),
             ])->values()->all(),
         ];
     }
@@ -310,6 +323,7 @@ class PurchaseDocumentController extends Controller
     {
         $r->load('lines');
         [$items, $units] = $this->lineLookups($r->lines->pluck('item_id')->unique()->all());
+        $serials = SerialLedger::forSource('purchase_return', $r->id);
 
         return [
             'id' => $r->id,
@@ -327,6 +341,8 @@ class PurchaseDocumentController extends Controller
                 'unit_id' => (string) $l->unit_id,
                 'qty' => Decimal::trim($l->qty),
                 'purchase_line_id' => (string) ($l->purchase_line_id ?? ''),
+                'track_serial' => (bool) $items[$l->item_id]->track_serial,
+                'serials' => $serials['i'.$l->item_id] ?? [],
                 'units' => $this->unitsOf($units, $l->item_id),
             ])->values()->all(),
         ];
@@ -334,7 +350,7 @@ class PurchaseDocumentController extends Controller
 
     private function lineLookups(array $itemIds): array
     {
-        $items = Item::query()->whereIn('id', $itemIds)->get(['id', 'code', 'name'])->keyBy('id');
+        $items = Item::query()->whereIn('id', $itemIds)->get(['id', 'code', 'name', 'track_serial'])->keyBy('id');
         $units = ItemUnit::query()->whereIn('item_id', $itemIds)->with('unit:id,name')->get()->groupBy('item_id');
 
         return [$items, $units];

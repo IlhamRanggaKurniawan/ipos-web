@@ -25,11 +25,29 @@ final class MasterImport
 {
     public const MAX_ROWS = 2000;
 
+    private bool $create = false;
+
     private const ATTRIBUTES = ['code' => 'kode', 'name' => 'nama', 'cost_price' => 'harga_pokok', 'min_stock' => 'stok_minimum', 'disc1' => 'diskon1', 'disc2' => 'diskon2', 'disc3' => 'diskon3',
         'credit_limit' => 'batas_kredit', 'phone' => 'telepon', 'region' => 'wilayah', 'email' => 'email', 'units.0.barcode' => 'barcode'];
 
     private const MESSAGES = ['unique' => ':attribute sudah dipakai.', 'required' => ':attribute wajib diisi.', 'numeric' => ':attribute harus berupa angka.',
         'min' => ':attribute tidak boleh negatif.', 'max' => ':attribute terlalu panjang/besar.', 'between' => ':attribute harus 0 sampai 100.', 'string' => ':attribute tidak valid.'];
+
+    /**
+     * Nama kolom lain yang dikenali (ekspor Excel dari iPos lama dan sebutan umum) -> nama kolom templat.
+     * [VERIFIKASI] belum dicocokkan dengan berkas ekspor iPos 3.x yang sebenarnya.
+     */
+    private const ALIASES = [
+        'kode barang' => 'kode', 'kode item' => 'kode', 'kode pelanggan' => 'kode', 'kode supplier' => 'kode', 'kode customer' => 'kode',
+        'nama barang' => 'nama', 'nama item' => 'nama', 'nama pelanggan' => 'nama', 'nama supplier' => 'nama', 'nama customer' => 'nama',
+        'kategori' => 'jenis', 'jenis barang' => 'jenis', 'merk' => 'merek', 'unit' => 'satuan',
+        'harga beli' => 'harga_pokok', 'harga pokok' => 'harga_pokok', 'hpp' => 'harga_pokok', 'harga jual' => 'harga_jual', 'harga jual 1' => 'harga_jual',
+        'stok minimal' => 'stok_minimum', 'stok minimum' => 'stok_minimum', 'min stok' => 'stok_minimum',
+        'telp' => 'telepon', 'no telp' => 'telepon', 'no. telp' => 'telepon', 'hp' => 'telepon', 'limit kredit' => 'batas_kredit', 'kota' => 'wilayah',
+        'group' => 'grup', 'kelompok' => 'grup', 'status' => 'aktif', 'e-mail' => 'email',
+    ];
+
+    private const REQUIRED = ['items' => ['kode', 'nama', 'satuan', 'harga_jual'], 'customers' => ['kode', 'nama', 'grup'], 'suppliers' => ['kode', 'nama']];
 
     private const TYPES = ['barang' => 'goods', 'jasa' => 'service', 'non persediaan' => 'non_inventory', 'non_persediaan' => 'non_inventory'];
 
@@ -72,9 +90,9 @@ final class MasterImport
     /**
      * @return array{imported:int, errors: array<int, string>}
      */
-    public function handle(string $kind, string $path): array
+    public function handle(string $kind, string $path, bool $createMaster = false): array
     {
-        $rows = $this->read($path, self::kinds()[$kind]['columns']);
+        $rows = $this->read($path, self::kinds()[$kind]['columns'], self::REQUIRED[$kind]);
 
         if (is_string($rows)) {
             return ['imported' => 0, 'errors' => [$rows]];
@@ -83,6 +101,8 @@ final class MasterImport
         $errors = [];
         $valid = [];
         $seen = [];
+        $this->create = $createMaster;
+        DB::beginTransaction(); // master yang dibuat otomatis ikut dibatalkan bila ada baris salah
 
         foreach ($rows as $line => $row) {
             $code = mb_strtolower((string) ($row['kode'] ?? ''));
@@ -105,10 +125,12 @@ final class MasterImport
         }
 
         if ($errors) {
+            DB::rollBack();
+
             return ['imported' => 0, 'errors' => $errors];
         }
 
-        DB::transaction(function () use ($kind, $valid) {
+        try {
             foreach ($valid as $data) {
                 match ($kind) {
                     'items' => app(SaveItem::class)->handle($data),
@@ -116,13 +138,19 @@ final class MasterImport
                     'suppliers' => Supplier::create($data),
                 };
             }
-        });
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
+
+        DB::commit();
 
         return ['imported' => count($valid), 'errors' => []];
     }
 
     /** @return array<int, array<string, string>>|string baris berindeks nomor baris Excel; string = pesan galat */
-    private function read(string $path, array $columns): array|string
+    private function read(string $path, array $columns, array $required): array|string
     {
         try {
             $sheet = IOFactory::load($path)->getSheet(0);
@@ -131,8 +159,12 @@ final class MasterImport
         }
 
         $data = $sheet->toArray(null, true, false, false);
-        $header = array_map(fn ($h) => mb_strtolower(trim((string) $h)), array_shift($data) ?? []);
-        $missing = array_diff($columns, $header);
+        $header = array_map(function ($h) {
+            $h = mb_strtolower(trim((string) $h));
+
+            return self::ALIASES[$h] ?? str_replace(' ', '_', $h);
+        }, array_shift($data) ?? []);
+        $missing = array_diff($required, $header);
 
         if ($missing) {
             return 'Kolom tidak ditemukan: '.implode(', ', $missing).'. Gunakan templat resmi.';
@@ -141,7 +173,7 @@ final class MasterImport
         $rows = [];
 
         foreach ($data as $i => $cells) {
-            $row = [];
+            $row = array_fill_keys($columns, '');
 
             foreach ($header as $c => $name) {
                 if ($name !== '') {
@@ -171,7 +203,7 @@ final class MasterImport
     private function mapItems(array $r): array
     {
         $problems = [];
-        $type = self::TYPES[mb_strtolower($r['tipe'])] ?? null;
+        $type = self::TYPES[mb_strtolower($r['tipe'] === '' ? 'barang' : $r['tipe'])] ?? null;
 
         if (! $type) {
             $problems[] = "tipe '{$r['tipe']}' tidak dikenal (barang/jasa/non persediaan).";
@@ -180,6 +212,12 @@ final class MasterImport
         $unit = Unit::query()->whereRaw('lower(name) = ?', [mb_strtolower($r['satuan'])])->value('id');
         $cat = $r['jenis'] === '' ? null : ItemCategory::query()->whereRaw('lower(name) = ?', [mb_strtolower($r['jenis'])])->value('id');
         $brand = $r['merek'] === '' ? null : Brand::query()->whereRaw('lower(name) = ?', [mb_strtolower($r['merek'])])->value('id');
+
+        if ($this->create) { // master yang belum ada dibuat otomatis (dalam transaksi impor)
+            $unit ??= $r['satuan'] === '' ? null : Unit::create(['name' => $r['satuan']])->id;
+            $cat ??= $r['jenis'] === '' ? null : ItemCategory::create(['name' => $r['jenis']])->id;
+            $brand ??= $r['merek'] === '' ? null : Brand::create(['name' => $r['merek']])->id;
+        }
 
         if (! $unit) {
             $problems[] = "satuan '{$r['satuan']}' tidak ada di master.";
@@ -219,6 +257,7 @@ final class MasterImport
     private function mapCustomers(array $r): array
     {
         $group = CustomerGroup::query()->whereRaw('lower(name) = ?', [mb_strtolower($r['grup'])])->value('id');
+        $group ??= $this->create && $r['grup'] !== '' ? CustomerGroup::create(['name' => $r['grup'], 'level' => 1])->id : null;
         $data = [
             'code' => $r['kode'], 'name' => $r['nama'], 'group_id' => $group, 'address' => $r['alamat'] ?: null, 'phone' => $r['telepon'] ?: null,
             'credit_limit' => $r['batas_kredit'] === '' ? 0 : str_replace(',', '.', $r['batas_kredit']), 'region' => $r['wilayah'] ?: null,

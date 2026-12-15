@@ -1,3 +1,88 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Tema (P3): gelap lewat inversi warna, aksen lewat penimpaan kelas indigo. Dipilih per perangkat (localStorage 'ui.theme' / 'ui.accent'). */
+html[data-theme='dark'] { filter: invert(1) hue-rotate(180deg); background: #fff; }
+html[data-theme='dark'] img, html[data-theme='dark'] video, html[data-theme='dark'] canvas { filter: invert(1) hue-rotate(180deg); }
+@media print { html[data-theme='dark'] { filter: none; } html[data-theme='dark'] img { filter: none; } }
+html[data-accent='emerald'] .bg-indigo-50, html[data-accent='emerald'] .hover\:bg-indigo-50:hover, html[data-accent='emerald'] .focus\:bg-indigo-50:focus { background-color: #ecfdf5; }
+html[data-accent='emerald'] .text-indigo-50, html[data-accent='emerald'] .hover\:text-indigo-50:hover, html[data-accent='emerald'] .focus\:text-indigo-50:focus { color: #ecfdf5; }
+html[data-accent='emerald'] .border-indigo-50, html[data-accent='emerald'] .hover\:border-indigo-50:hover, html[data-accent='emerald'] .focus\:border-indigo-50:focus { border-color: #ecfdf5; }
+html[data-accent='emerald'] .ring-indigo-50, html[data-accent='emerald'] .hover\:ring-indigo-50:hover, html[data-accent='emerald'] .focus\:ring-indigo-50:focus { --tw-ring-color: #ecfdf5; }
+html[data-accent='emerald'] .bg-indigo-100, html[data-accent='emerald'] .hover\:bg-indigo-100:hover, html[data-accent='emerald'] .focus\:bg-indigo-100:focus { background-color: #d1fae5; }
+html[data-accent='emerald'] .text-indigo-100, html[data-accent='emerald'] .hover\:text-indigo-100:hover, html[data-accent='emerald'] .focus\:text-indigo-100:focus { color: #d1fae5; }
+html[data-accent='emerald'] .border-indigo-100, html[data-accent='emerald'] .hover\:border-indigo-100:hover, html[data-accent='emerald'] .focus\:border-indigo-100:focus { border-color: #d1fae5; }
+html[data-accent='emerald'] .ring-indigo-100, html[data-accent='emerald'] .hover\:ring-indigo-100:hover, html[data-accent='emerald'] .focus\:ring-indigo-100:focus { --tw-ring-color: #d1fae5; }
+html[data-accent='emerald'] .bg-indigo-500, html[data-accent='emerald'] .hover\:bg-indigo-500:hover, html[data-accent='emerald'] .focus\:bg-indigo-500:focus { background-color: #10b981; }
+html[data-accent='emerald'] .text-indigo-500, html[data-accent='emerald'] .hover\:text-indigo-500:hover, html[data-accent='emerald'] .focus\:text-indigo-500:focus { color: #10b981; }
+html[data-accent='emerald'] .border-indigo-500, html[data-accent='emerald'] .hover\:border-indigo-500:hover, html[data-accent='emerald'] .focus\:border-indigo-500:focus { border-color: #10b981; }
+html[data-accent='emerald'] .ring-indigo-500, html[data-accent='emerald'] .hover\:ring-indigo-500:hover, html[data-accent='emerald'] .focus\:ring-indigo-500:focus { --tw-ring-color: #10b981; }
+html[data-accent='emerald'] .bg-indigo-600, html[data-accent='emerald'] .hover\:bg-indigo-600:hover, html[data-accent='emerald'] .focus\:bg-indigo-600:focus { background-color: #059669; }
+html[data-accent='emerald'] .text-indigo-600, html[data-accent='emerald'] .hover\:text-indigo-600:hover, html[data-accent='emerald'] .focus\:text-indigo-600:focus { color: #059669; }
+html[data-accent='emerald'] .border-indigo-600, html[data-accent='emerald'] .hover\:border-indigo-600:hover, html[data-accent='emerald'] .focus\:border-indigo-600:focus { border-color: #059669; }
+html[data-accent='emerald'] .ring-indigo-600, html[data-accent='emerald'] .hover\:ring-indigo-600:hover, html[data-accent='emerald'] .focus\:ring-indigo-600:focus { --tw-ring-color: #059669; }
+html[data-accent='emerald'] .bg-indigo-700, html[data-accent='emerald'] .hover\:bg-indigo-700:hover, html[data-accent='emerald'] .focus\:bg-indigo-700:focus { background-color: #047857; }
+html[data-accent='emerald'] .text-indigo-700, html[data-accent='emerald'] .hover\:text-indigo-700:hover, html[data-accent='emerald'] .focus\:text-indigo-700:focus { color: #047857; }
+html[data-accent='emerald'] .border-indigo-700, html[data-accent='emerald'] .hover\:border-indigo-700:hover, html[data-accent='emerald'] .focus\:border-indigo-700:focus { border-color: #047857; }
+html[data-accent='emerald'] .ring-indigo-700, html[data-accent='emerald'] .hover\:ring-indigo-700:hover, html[data-accent='emerald'] .focus\:ring-indigo-700:focus { --tw-ring-color: #047857; }
+html[data-accent='rose'] .bg-indigo-50, html[data-accent='rose'] .hover\:bg-indigo-50:hover, html[data-accent='rose'] .focus\:bg-indigo-50:focus { background-color: #fff1f2; }
+html[data-accent='rose'] .text-indigo-50, html[data-accent='rose'] .hover\:text-indigo-50:hover, html[data-accent='rose'] .focus\:text-indigo-50:focus { color: #fff1f2; }
+html[data-accent='rose'] .border-indigo-50, html[data-accent='rose'] .hover\:border-indigo-50:hover, html[data-accent='rose'] .focus\:border-indigo-50:focus { border-color: #fff1f2; }
+html[data-accent='rose'] .ring-indigo-50, html[data-accent='rose'] .hover\:ring-indigo-50:hover, html[data-accent='rose'] .focus\:ring-indigo-50:focus { --tw-ring-color: #fff1f2; }
+html[data-accent='rose'] .bg-indigo-100, html[data-accent='rose'] .hover\:bg-indigo-100:hover, html[data-accent='rose'] .focus\:bg-indigo-100:focus { background-color: #ffe4e6; }
+html[data-accent='rose'] .text-indigo-100, html[data-accent='rose'] .hover\:text-indigo-100:hover, html[data-accent='rose'] .focus\:text-indigo-100:focus { color: #ffe4e6; }
+html[data-accent='rose'] .border-indigo-100, html[data-accent='rose'] .hover\:border-indigo-100:hover, html[data-accent='rose'] .focus\:border-indigo-100:focus { border-color: #ffe4e6; }
+html[data-accent='rose'] .ring-indigo-100, html[data-accent='rose'] .hover\:ring-indigo-100:hover, html[data-accent='rose'] .focus\:ring-indigo-100:focus { --tw-ring-color: #ffe4e6; }
+html[data-accent='rose'] .bg-indigo-500, html[data-accent='rose'] .hover\:bg-indigo-500:hover, html[data-accent='rose'] .focus\:bg-indigo-500:focus { background-color: #f43f5e; }
+html[data-accent='rose'] .text-indigo-500, html[data-accent='rose'] .hover\:text-indigo-500:hover, html[data-accent='rose'] .focus\:text-indigo-500:focus { color: #f43f5e; }
+html[data-accent='rose'] .border-indigo-500, html[data-accent='rose'] .hover\:border-indigo-500:hover, html[data-accent='rose'] .focus\:border-indigo-500:focus { border-color: #f43f5e; }
+html[data-accent='rose'] .ring-indigo-500, html[data-accent='rose'] .hover\:ring-indigo-500:hover, html[data-accent='rose'] .focus\:ring-indigo-500:focus { --tw-ring-color: #f43f5e; }
+html[data-accent='rose'] .bg-indigo-600, html[data-accent='rose'] .hover\:bg-indigo-600:hover, html[data-accent='rose'] .focus\:bg-indigo-600:focus { background-color: #e11d48; }
+html[data-accent='rose'] .text-indigo-600, html[data-accent='rose'] .hover\:text-indigo-600:hover, html[data-accent='rose'] .focus\:text-indigo-600:focus { color: #e11d48; }
+html[data-accent='rose'] .border-indigo-600, html[data-accent='rose'] .hover\:border-indigo-600:hover, html[data-accent='rose'] .focus\:border-indigo-600:focus { border-color: #e11d48; }
+html[data-accent='rose'] .ring-indigo-600, html[data-accent='rose'] .hover\:ring-indigo-600:hover, html[data-accent='rose'] .focus\:ring-indigo-600:focus { --tw-ring-color: #e11d48; }
+html[data-accent='rose'] .bg-indigo-700, html[data-accent='rose'] .hover\:bg-indigo-700:hover, html[data-accent='rose'] .focus\:bg-indigo-700:focus { background-color: #be123c; }
+html[data-accent='rose'] .text-indigo-700, html[data-accent='rose'] .hover\:text-indigo-700:hover, html[data-accent='rose'] .focus\:text-indigo-700:focus { color: #be123c; }
+html[data-accent='rose'] .border-indigo-700, html[data-accent='rose'] .hover\:border-indigo-700:hover, html[data-accent='rose'] .focus\:border-indigo-700:focus { border-color: #be123c; }
+html[data-accent='rose'] .ring-indigo-700, html[data-accent='rose'] .hover\:ring-indigo-700:hover, html[data-accent='rose'] .focus\:ring-indigo-700:focus { --tw-ring-color: #be123c; }
+html[data-accent='amber'] .bg-indigo-50, html[data-accent='amber'] .hover\:bg-indigo-50:hover, html[data-accent='amber'] .focus\:bg-indigo-50:focus { background-color: #fffbeb; }
+html[data-accent='amber'] .text-indigo-50, html[data-accent='amber'] .hover\:text-indigo-50:hover, html[data-accent='amber'] .focus\:text-indigo-50:focus { color: #fffbeb; }
+html[data-accent='amber'] .border-indigo-50, html[data-accent='amber'] .hover\:border-indigo-50:hover, html[data-accent='amber'] .focus\:border-indigo-50:focus { border-color: #fffbeb; }
+html[data-accent='amber'] .ring-indigo-50, html[data-accent='amber'] .hover\:ring-indigo-50:hover, html[data-accent='amber'] .focus\:ring-indigo-50:focus { --tw-ring-color: #fffbeb; }
+html[data-accent='amber'] .bg-indigo-100, html[data-accent='amber'] .hover\:bg-indigo-100:hover, html[data-accent='amber'] .focus\:bg-indigo-100:focus { background-color: #fef3c7; }
+html[data-accent='amber'] .text-indigo-100, html[data-accent='amber'] .hover\:text-indigo-100:hover, html[data-accent='amber'] .focus\:text-indigo-100:focus { color: #fef3c7; }
+html[data-accent='amber'] .border-indigo-100, html[data-accent='amber'] .hover\:border-indigo-100:hover, html[data-accent='amber'] .focus\:border-indigo-100:focus { border-color: #fef3c7; }
+html[data-accent='amber'] .ring-indigo-100, html[data-accent='amber'] .hover\:ring-indigo-100:hover, html[data-accent='amber'] .focus\:ring-indigo-100:focus { --tw-ring-color: #fef3c7; }
+html[data-accent='amber'] .bg-indigo-500, html[data-accent='amber'] .hover\:bg-indigo-500:hover, html[data-accent='amber'] .focus\:bg-indigo-500:focus { background-color: #f59e0b; }
+html[data-accent='amber'] .text-indigo-500, html[data-accent='amber'] .hover\:text-indigo-500:hover, html[data-accent='amber'] .focus\:text-indigo-500:focus { color: #f59e0b; }
+html[data-accent='amber'] .border-indigo-500, html[data-accent='amber'] .hover\:border-indigo-500:hover, html[data-accent='amber'] .focus\:border-indigo-500:focus { border-color: #f59e0b; }
+html[data-accent='amber'] .ring-indigo-500, html[data-accent='amber'] .hover\:ring-indigo-500:hover, html[data-accent='amber'] .focus\:ring-indigo-500:focus { --tw-ring-color: #f59e0b; }
+html[data-accent='amber'] .bg-indigo-600, html[data-accent='amber'] .hover\:bg-indigo-600:hover, html[data-accent='amber'] .focus\:bg-indigo-600:focus { background-color: #d97706; }
+html[data-accent='amber'] .text-indigo-600, html[data-accent='amber'] .hover\:text-indigo-600:hover, html[data-accent='amber'] .focus\:text-indigo-600:focus { color: #d97706; }
+html[data-accent='amber'] .border-indigo-600, html[data-accent='amber'] .hover\:border-indigo-600:hover, html[data-accent='amber'] .focus\:border-indigo-600:focus { border-color: #d97706; }
+html[data-accent='amber'] .ring-indigo-600, html[data-accent='amber'] .hover\:ring-indigo-600:hover, html[data-accent='amber'] .focus\:ring-indigo-600:focus { --tw-ring-color: #d97706; }
+html[data-accent='amber'] .bg-indigo-700, html[data-accent='amber'] .hover\:bg-indigo-700:hover, html[data-accent='amber'] .focus\:bg-indigo-700:focus { background-color: #b45309; }
+html[data-accent='amber'] .text-indigo-700, html[data-accent='amber'] .hover\:text-indigo-700:hover, html[data-accent='amber'] .focus\:text-indigo-700:focus { color: #b45309; }
+html[data-accent='amber'] .border-indigo-700, html[data-accent='amber'] .hover\:border-indigo-700:hover, html[data-accent='amber'] .focus\:border-indigo-700:focus { border-color: #b45309; }
+html[data-accent='amber'] .ring-indigo-700, html[data-accent='amber'] .hover\:ring-indigo-700:hover, html[data-accent='amber'] .focus\:ring-indigo-700:focus { --tw-ring-color: #b45309; }
+html[data-accent='slate'] .bg-indigo-50, html[data-accent='slate'] .hover\:bg-indigo-50:hover, html[data-accent='slate'] .focus\:bg-indigo-50:focus { background-color: #f8fafc; }
+html[data-accent='slate'] .text-indigo-50, html[data-accent='slate'] .hover\:text-indigo-50:hover, html[data-accent='slate'] .focus\:text-indigo-50:focus { color: #f8fafc; }
+html[data-accent='slate'] .border-indigo-50, html[data-accent='slate'] .hover\:border-indigo-50:hover, html[data-accent='slate'] .focus\:border-indigo-50:focus { border-color: #f8fafc; }
+html[data-accent='slate'] .ring-indigo-50, html[data-accent='slate'] .hover\:ring-indigo-50:hover, html[data-accent='slate'] .focus\:ring-indigo-50:focus { --tw-ring-color: #f8fafc; }
+html[data-accent='slate'] .bg-indigo-100, html[data-accent='slate'] .hover\:bg-indigo-100:hover, html[data-accent='slate'] .focus\:bg-indigo-100:focus { background-color: #f1f5f9; }
+html[data-accent='slate'] .text-indigo-100, html[data-accent='slate'] .hover\:text-indigo-100:hover, html[data-accent='slate'] .focus\:text-indigo-100:focus { color: #f1f5f9; }
+html[data-accent='slate'] .border-indigo-100, html[data-accent='slate'] .hover\:border-indigo-100:hover, html[data-accent='slate'] .focus\:border-indigo-100:focus { border-color: #f1f5f9; }
+html[data-accent='slate'] .ring-indigo-100, html[data-accent='slate'] .hover\:ring-indigo-100:hover, html[data-accent='slate'] .focus\:ring-indigo-100:focus { --tw-ring-color: #f1f5f9; }
+html[data-accent='slate'] .bg-indigo-500, html[data-accent='slate'] .hover\:bg-indigo-500:hover, html[data-accent='slate'] .focus\:bg-indigo-500:focus { background-color: #64748b; }
+html[data-accent='slate'] .text-indigo-500, html[data-accent='slate'] .hover\:text-indigo-500:hover, html[data-accent='slate'] .focus\:text-indigo-500:focus { color: #64748b; }
+html[data-accent='slate'] .border-indigo-500, html[data-accent='slate'] .hover\:border-indigo-500:hover, html[data-accent='slate'] .focus\:border-indigo-500:focus { border-color: #64748b; }
+html[data-accent='slate'] .ring-indigo-500, html[data-accent='slate'] .hover\:ring-indigo-500:hover, html[data-accent='slate'] .focus\:ring-indigo-500:focus { --tw-ring-color: #64748b; }
+html[data-accent='slate'] .bg-indigo-600, html[data-accent='slate'] .hover\:bg-indigo-600:hover, html[data-accent='slate'] .focus\:bg-indigo-600:focus { background-color: #475569; }
+html[data-accent='slate'] .text-indigo-600, html[data-accent='slate'] .hover\:text-indigo-600:hover, html[data-accent='slate'] .focus\:text-indigo-600:focus { color: #475569; }
+html[data-accent='slate'] .border-indigo-600, html[data-accent='slate'] .hover\:border-indigo-600:hover, html[data-accent='slate'] .focus\:border-indigo-600:focus { border-color: #475569; }
+html[data-accent='slate'] .ring-indigo-600, html[data-accent='slate'] .hover\:ring-indigo-600:hover, html[data-accent='slate'] .focus\:ring-indigo-600:focus { --tw-ring-color: #475569; }
+html[data-accent='slate'] .bg-indigo-700, html[data-accent='slate'] .hover\:bg-indigo-700:hover, html[data-accent='slate'] .focus\:bg-indigo-700:focus { background-color: #334155; }
+html[data-accent='slate'] .text-indigo-700, html[data-accent='slate'] .hover\:text-indigo-700:hover, html[data-accent='slate'] .focus\:text-indigo-700:focus { color: #334155; }
+html[data-accent='slate'] .border-indigo-700, html[data-accent='slate'] .hover\:border-indigo-700:hover, html[data-accent='slate'] .focus\:border-indigo-700:focus { border-color: #334155; }
+html[data-accent='slate'] .ring-indigo-700, html[data-accent='slate'] .hover\:ring-indigo-700:hover, html[data-accent='slate'] .focus\:ring-indigo-700:focus { --tw-ring-color: #334155; }

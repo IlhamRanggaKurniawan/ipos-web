@@ -1,10 +1,11 @@
+import SerialRow from '@/Components/SerialRow';
 import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useEffect, useState } from 'react';
 
-type Row = { sale_line_id: string; label: string; unit: string; sold: string; returnable: string; qty: string };
+type Row = { sale_line_id: string; label: string; unit: string; sold: string; returnable: string; qty: string; track_serial?: boolean; serial_options?: string[]; serials?: string[] };
 type Doc = {
     id?: number;
     number?: string;
@@ -79,7 +80,7 @@ export default function Form({ doc, customers, departments, banks, entities }: P
         e.preventDefault();
         form.transform((d) => ({
             ...d,
-            lines: d.rows.filter((r) => Number(r.qty) > 0).map((r) => ({ sale_line_id: r.sale_line_id, qty: r.qty })),
+            lines: d.rows.filter((r) => Number(r.qty) > 0).map((r) => ({ sale_line_id: r.sale_line_id, qty: r.qty, serials: r.serials ?? [] })),
         }));
         if (doc?.id) form.put(route('sales.returns.update', doc.id));
         else form.post(route('sales.returns.store'));
@@ -171,7 +172,7 @@ export default function Form({ doc, customers, departments, banks, entities }: P
                             </thead>
                             <tbody>
                                 {data.rows.map((r, i) => (
-                                    <tr key={r.sale_line_id}>
+                                    <Fragment key={r.sale_line_id}><tr>
                                         <td className="pr-2">{r.label}</td>
                                         <td className="pr-2">{r.sold} {r.unit}</td>
                                         <td className="pr-2">{r.returnable} {r.unit}</td>
@@ -181,6 +182,8 @@ export default function Form({ doc, customers, departments, banks, entities }: P
                                             <button type="button" className="ml-2 rounded bg-gray-100 px-2 py-1 text-xs" onClick={() => setQty(i, r.returnable)}>Semua</button>
                                         </td>
                                     </tr>
+                                    {r.track_serial && Number(r.qty) > 0 && <SerialRow colSpan={4} itemId={r.sale_line_id} mode="list" options={r.serial_options ?? []} value={r.serials ?? []} onChange={(v) => form.setData('rows', data.rows.map((x, k) => (k === i ? { ...x, serials: v } : x)))} />}
+                                    </Fragment>
                                 ))}
                                 {data.rows.length === 0 && (
                                     <tr>

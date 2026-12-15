@@ -93,6 +93,7 @@ final class ReportRegistry
             'accounts' => $table('accounts', 'code'),
             'salespersons' => $table('salespersons', 'code'),
             'banks' => $table('banks', 'name'),
+            'serial_status' => [['value' => 'in_stock', 'label' => 'Di gudang'], ['value' => 'sold', 'label' => 'Terjual'], ['value' => 'returned', 'label' => 'Diretur ke supplier']],
             default => $filter['values'] ?? [],
         };
     }

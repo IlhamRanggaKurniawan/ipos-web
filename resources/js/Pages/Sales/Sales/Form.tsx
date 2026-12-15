@@ -1,9 +1,10 @@
+import SerialRow from '@/Components/SerialRow';
 import ItemPicker, { LookupItem } from '@/Components/ItemPicker';
 import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useEffect, useState } from 'react';
 
 type Line = {
     item_id: string;
@@ -15,6 +16,9 @@ type Line = {
     disc2: string;
     disc3: string;
     line_discount: string;
+    order_line_id?: string;
+    track_serial?: boolean;
+    serials?: string[];
     units: { unit_id: number; name: string }[];
 };
 type Payment = { method: string; bank_id: string; amount: string };
@@ -86,7 +90,7 @@ export default function Form({ doc, customers, salespeople, departments, banks, 
     const pointValue = num(customer?.point_value ?? '0');
     const pointDiscount = pointValue > 0 ? num(data.redeem_points) * pointValue : 0;
     const shareSum = data.salespeople.reduce((s, x) => s + num(x.share_pct), 0);
-    const deposit = data.order_id ? num(data.deposit ?? '0') : 0; // BR-09: DP pesanan mengurangi tagihan
+    const deposit = data.order_id ? Math.min(num(data.deposit ?? '0'), Math.max(0, subtotal - num(data.discount) - pointDiscount)) : 0; // BR-09: DP pesanan mengurangi tagihan
     const total = subtotal - num(data.discount) - pointDiscount - deposit;
     const paid = data.payments.reduce((s, p) => s + num(p.amount), 0);
     const hasCredit = data.payments.some((p) => p.method === 'credit' && num(p.amount) > 0);
@@ -126,6 +130,8 @@ export default function Form({ doc, customers, salespeople, departments, banks, 
             disc2: '',
             disc3: '',
             line_discount: '',
+            track_serial: it.track_serial,
+            serials: [],
             units: it.units,
         };
         const index = data.lines.length;
@@ -257,7 +263,7 @@ export default function Form({ doc, customers, salespeople, departments, banks, 
                             </thead>
                             <tbody>
                                 {data.lines.map((l, i) => (
-                                    <tr key={i}>
+                                    <Fragment key={i}><tr>
                                         <td className="pr-2">{l.label}</td>
                                         <td className="pr-2">
                                             <select className={cell} value={l.unit_id}
@@ -286,6 +292,8 @@ export default function Form({ doc, customers, salespeople, departments, banks, 
                                             <button type="button" className={small} onClick={() => form.setData('lines', data.lines.filter((_, x) => x !== i))}>Hapus</button>
                                         </td>
                                     </tr>
+                                    {l.track_serial && <SerialRow colSpan={10} itemId={l.item_id} mode="stock" departmentId={data.department_id} value={l.serials ?? []} onChange={(v) => setLine(i, { serials: v })} />}
+                                    </Fragment>
                                 ))}
                                 {data.lines.length === 0 && (
                                     <tr>

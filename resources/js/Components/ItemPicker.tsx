@@ -6,6 +6,7 @@ export type LookupItem = {
     code: string;
     name: string;
     has_image?: boolean;
+    track_serial?: boolean;
     base_unit_id: number;
     units: { unit_id: number; name: string }[];
 };

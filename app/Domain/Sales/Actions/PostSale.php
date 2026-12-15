@@ -7,6 +7,7 @@ use App\Domain\Accounting\Models\AccountSetting;
 use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Inventory\Actions\ConsumeStockFifo;
 use App\Domain\Inventory\Actions\UnpostSource;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Master\Models\Customer;
 use App\Domain\Master\Models\CustomerGroup;
@@ -14,6 +15,7 @@ use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\ItemAssemblyComponent;
 use App\Domain\Master\Models\ItemUnit;
 use App\Domain\Master\Models\Salesperson;
+use App\Domain\Orders\Actions\OrderFulfillment;
 use App\Domain\Orders\Models\SaleOrder;
 use App\Domain\Sales\Models\CustomerPoint;
 use App\Domain\Sales\Models\Receivable;
@@ -66,11 +68,8 @@ final class PostSale
             $invoiceDiscount = bcadd((string) ($data['discount'] ?? '0'), $pointDiscount, 2);
             $calc = SaleCalculator::compute($lines, $invoiceDiscount, $digits);
             $order = $this->order($data['order_id'] ?? null, $customer);
-            $deposit = $order ? $order->depositTotal() : '0';
-
-            if (bccomp($deposit, $calc['total'], $scale) > 0) {
-                StockLedger::fail("DP pesanan ({$deposit}) melebihi total faktur ({$calc['total']}); kurangi DP pada pesanan atau tambah item.", 'order_id');
-            }
+            $fulfil = $order ? OrderFulfillment::prepare('sale', $order, $lines, $calc['total']) : null;
+            $deposit = $fulfil['deposit'] ?? '0';
 
             $payments = $this->payments($data['payments'] ?? [], bcsub($calc['total'], $deposit, $scale), $scale);
             $credit = $this->sumOf($payments, 'credit', $scale);
@@ -148,7 +147,9 @@ final class PostSale
                 ]);
             }
 
-            $order?->forceFill(['status' => 'invoiced'])->save();
+            if ($order) {
+                OrderFulfillment::apply('sale', $order, $fulfil, $created, $lines);
+            }
 
             $this->postJournals($doc, $payments, $cogsTotal);
 
@@ -177,11 +178,8 @@ final class PostSale
             StockLedger::fail('Penjualan ini sudah memiliki retur jual; batalkan retur terlebih dahulu.', 'sale');
         }
 
+        OrderFulfillment::release('sale', $doc, $doc->lines()->get(['id', 'qty', 'order_line_id'])); // BR-09: pesanan kembali terbuka sebesar faktur ini
         $this->unpost->handle('sale', $doc->id);
-
-        if ($doc->order_id) {
-            SaleOrder::query()->whereKey($doc->order_id)->update(['status' => 'open']); // DP kembali menunggu faktur berikutnya
-        }
 
         CustomerPoint::query()->where('sale_id', $doc->id)->delete();
 
@@ -207,10 +205,14 @@ final class PostSale
             $item = $l['item'];
 
             if ($item->type === 'goods') {
-                $demands[] = ['item_id' => $item->id, 'qty_base' => $l['qty_base'], 'line' => $i];
+                $demands[] = ['item_id' => $item->id, 'qty_base' => $l['qty_base'], 'line' => $i, 'serials' => $l['input']['serials'] ?? []];
             } elseif ($item->type === 'assembly') {
                 foreach (ItemAssemblyComponent::query()->where('assembly_item_id', $item->id)->get() as $c) {
                     $conversion = ItemUnit::query()->where('item_id', $c->component_item_id)->where('unit_id', $c->unit_id)->value('conversion');
+
+                    if (SerialLedger::tracks((int) $c->component_item_id)) {
+                        StockLedger::fail("Rakitan {$item->code} memakai komponen ber-serial; belum didukung.", 'lines');
+                    }
 
                     $demands[] = [
                         'item_id' => $c->component_item_id,
@@ -230,6 +232,10 @@ final class PostSale
             $movement = $this->consume->handle(
                 $d['item_id'], $deptId, $doc->date, $d['qty_base'], 'sale', $doc->id, $created[$d['line']]->id,
             );
+
+            if (array_key_exists('serials', $d) && SerialLedger::tracks($d['item_id'])) {
+                SerialLedger::issue($d['item_id'], $deptId, $d['serials'], $d['qty_base'], 'sale', $doc->id, $created[$d['line']]->id);
+            }
 
             $cogsByLine[$d['line']] = bcadd($cogsByLine[$d['line']], $movement->value, 2);
             $total = bcadd($total, $movement->value, 2);
@@ -259,7 +265,7 @@ final class PostSale
             StockLedger::fail('Pesanan jual tidak ditemukan.', 'order_id');
         }
 
-        if ($order->status !== 'open') {
+        if (! in_array($order->status, ['open', 'partial'], true)) {
             StockLedger::fail("Pesanan {$order->number} sudah menjadi faktur.", 'order_id');
         }
 

@@ -37,9 +37,9 @@ class ImportController extends Controller
     public function store(Request $request, string $kind): RedirectResponse
     {
         $this->authorizeKind($kind);
-        $request->validate(['file' => ['required', 'file', 'max:5120', 'mimes:xlsx']], ['file.mimes' => 'Berkas harus .xlsx.', 'file.max' => 'Berkas maksimal 5 MB.']);
+        $request->validate(['file' => ['required', 'file', 'max:5120', 'mimes:xlsx'], 'create_master' => ['nullable', 'boolean']], ['file.mimes' => 'Berkas harus .xlsx.', 'file.max' => 'Berkas maksimal 5 MB.']);
 
-        $result = $this->import->handle($kind, $request->file('file')->getRealPath());
+        $result = $this->import->handle($kind, $request->file('file')->getRealPath(), $request->boolean('create_master'));
 
         if ($result['errors']) {
             return back()->with('import_errors', array_slice($result['errors'], 0, 200))->with('import_error_total', count($result['errors']));

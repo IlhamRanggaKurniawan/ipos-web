@@ -23,8 +23,8 @@ P1 (wajib, kerjakan berurutan):
 (Semua butir P1 sudah dikerjakan per entri CHANGELOG 017; menunggu uji dan pemakaian nyata sebelum P2.)
 
 P2 sudah dikerjakan (CHANGELOG 018-019): pesanan beli/jual dan DP, multi sales, komisi, point pelanggan, neraca lajur, analisa laba per item,
-gambar item, cetak barcode, import Excel, grafik dashboard. Menunggu uji dan pemakaian nyata sebelum P3.
-P3: multi serial, ESC/POS, cash drawer, customer display, tema, import iPos 3.x.
+gambar item, cetak barcode, import Excel, grafik dashboard. Menunggu uji dan pemakaian nyata.
+P3 sudah dikerjakan (CHANGELOG 020): multi serial, ESC/POS, cash drawer, customer display, tema. Import iPos 3.x hanya sebatas judul kolom Excel umum [VERIFIKASI] (format asli iPos 3.x belum tersedia).
 
 ## Aturan bisnis
 
@@ -101,7 +101,7 @@ composer test
 **PPN tidak diimplementasikan** (keputusan pemilik proyek, mengesampingkan BR-03 dan peta jurnal di spesifikasi).
 Jangan tambahkan kolom atau jurnal pajak tanpa diminta.
 
-## Status (per 2026-12-16, entri CHANGELOG 019)
+## Status (per 2026-12-17, entri CHANGELOG 020)
 
 Sudah: fondasi tenant/auth, master, persediaan, pembelian, penjualan, kasir, retur, pembayaran
 hutang/piutang, kas, jurnal manual, dan saldo awal (akun, hutang, piutang), tutup periode, laporan, pengaturan (user, hak akses, undangan, backup/restore), dan seluruh P2 (pesanan dan DP, multi sales, komisi, point, laporan tambahan, gambar item, barcode, import Excel, grafik). Sisanya ada di "Pekerjaan tersisa"; perbarui bagian itu tiap tahap selesai.

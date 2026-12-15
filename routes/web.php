@@ -75,6 +75,7 @@ Route::middleware('auth')->prefix('master')->name('master.')->group(function () 
     Route::get('import', [ImportController::class, 'index'])->name('import.index');
     Route::get('import/{kind}/template', [ImportController::class, 'template'])->name('import.template');
     Route::post('import/{kind}', [ImportController::class, 'store'])->name('import.store');
+    Route::get('items/{id}/serials', [ItemController::class, 'serials'])->whereNumber('id')->name('items.serials');
     Route::get('items/barcodes', ItemBarcodeController::class)->name('items.barcodes');
     Route::get('items/{id}/image', [ItemImageController::class, 'show'])->whereNumber('id')->name('items.image');
     Route::post('items/{id}/image', [ItemImageController::class, 'store'])->whereNumber('id')->name('items.image.store');
@@ -203,6 +204,9 @@ Route::middleware('auth')->prefix('sales/pos')->name('sales.pos.')->group(functi
     Route::post('preview', [PosController::class, 'preview'])->name('preview');
     Route::post('checkout', [PosController::class, 'checkout'])->name('checkout');
     Route::get('history', [PosController::class, 'history'])->name('history');
+    Route::get('sales/{id}/escpos', [PosController::class, 'escpos'])->whereNumber('id')->name('escpos');
+    Route::get('display', [PosController::class, 'display'])->name('display');
+    Route::post('drawer', [PosController::class, 'drawer'])->name('drawer');
     Route::get('sales/{id}/receipt', [PosController::class, 'receipt'])->whereNumber('id')->name('receipt');
     Route::delete('sales/{id}', [PosController::class, 'cancel'])->whereNumber('id')->name('cancel');
     Route::get('held', [PosController::class, 'held'])->name('held');

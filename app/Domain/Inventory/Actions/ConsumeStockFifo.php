@@ -5,6 +5,7 @@ namespace App\Domain\Inventory\Actions;
 use App\Domain\Accounting\PeriodGuard;
 use App\Domain\Inventory\Models\StockLayer;
 use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Inventory\StockLedger;
 use App\Support\Decimal;
 use Carbon\Carbon;
@@ -25,6 +26,7 @@ final class ConsumeStockFifo
     ): StockMovement {
         StockLedger::assertInTransaction('ConsumeStockFifo');
         $item = StockLedger::assertStockItem($itemId, $departmentId);
+        SerialLedger::assertSourceAllowed($itemId, $sourceType);
 
         $date = Carbon::parse($date)->startOfDay();
         PeriodGuard::assertOpen($date);

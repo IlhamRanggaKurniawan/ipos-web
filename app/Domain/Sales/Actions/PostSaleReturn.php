@@ -8,9 +8,11 @@ use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Inventory\Actions\ReceiveStock;
 use App\Domain\Inventory\Actions\UnpostSource;
 use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Inventory\SerialLedger;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Master\Models\Department;
 use App\Domain\Sales\Models\Receivable;
+use App\Domain\Sales\Models\CustomerPoint;
 use App\Domain\Sales\Models\Sale;
 use App\Domain\Sales\Models\SaleLine;
 use App\Domain\Sales\Models\SaleReturn;
@@ -98,7 +100,7 @@ final class PostSaleReturn
                     $amount = $leftAmount;
                 }
 
-                $plan[] = ['sl' => $sl, 'qty' => $qty, 'qty_base' => $qtyBase, 'amount' => $amount];
+                $plan[] = ['sl' => $sl, 'qty' => $qty, 'qty_base' => $qtyBase, 'amount' => $amount, 'serials' => $l['serials'] ?? []];
             }
 
             $doc ??= new SaleReturn();
@@ -146,6 +148,7 @@ final class PostSaleReturn
                 $this->creditReceivable($sale, $total);
             }
 
+            $this->reversePoints($doc, $sale);
             $this->postJournals($doc, $total, $cogsTotal);
 
             return $doc;
@@ -214,6 +217,12 @@ final class PostSaleReturn
             $total = bcadd($total, $movement->value, 2);
         }
 
+        foreach ($plan as $i => $p) {
+            if (SerialLedger::tracks((int) $p['sl']->item_id)) {
+                SerialLedger::returnIn((int) $p['sl']->item_id, $deptId, $p['serials'], $p['qty_base'], 'sale_return', $doc->id, $created[$i]->id, $sale->id, $p['sl']->id);
+            }
+        }
+
         foreach ($created as $i => $line) {
             $line->cogs = $cogsByLine[$i];
             $line->save();
@@ -233,8 +242,34 @@ final class PostSaleReturn
             }
         }
 
+        CustomerPoint::query()->where('sale_return_id', $doc->id)->delete();
         $this->unpost->handle('sale_return', $doc->id); // ditolak bila barang retur sudah terjual lagi (BR-06)
         $doc->lines()->delete();
+    }
+
+    /**
+     * BR-10: poin yang diperoleh dari penjualan dibalik sebanding nilai yang diretur (kumulatif, dibulatkan ke bawah);
+     * dibatasi sisa saldo pelanggan agar saldo tidak negatif. Poin yang ditukar tidak dikembalikan [VERIFIKASI].
+     */
+    private function reversePoints(SaleReturn $doc, Sale $sale): void
+    {
+        $earned = (int) CustomerPoint::query()->where('sale_id', $sale->id)->where('type', 'earn')->sum('points');
+
+        if ($earned <= 0 || bccomp($sale->total, '0', 2) <= 0) {
+            return;
+        }
+
+        $reversed = abs((int) CustomerPoint::query()->where('sale_id', $sale->id)->whereNotNull('sale_return_id')->where('sale_return_id', '<>', $doc->id)->sum('points'));
+        $returnedAmount = (string) (SaleReturn::query()->where('sale_id', $sale->id)->sum('total') ?: '0'); // termasuk retur ini (sudah tersimpan)
+        $target = (int) bcdiv(bcmul((string) $earned, $returnedAmount, 4), $sale->total, 0);
+        $delta = min($target - $reversed, CustomerPoint::balance($sale->customer_id));
+
+        if ($delta > 0) {
+            CustomerPoint::create([
+                'customer_id' => $sale->customer_id, 'sale_id' => $sale->id, 'sale_return_id' => $doc->id, 'date' => $doc->date,
+                'type' => 'adjust', 'points' => -$delta, 'memo' => 'Retur '.$doc->number,
+            ]);
+        }
     }
 
     private function creditReceivable(Sale $sale, string $total): void

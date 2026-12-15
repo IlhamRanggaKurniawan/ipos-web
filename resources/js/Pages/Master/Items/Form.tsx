@@ -227,6 +227,12 @@ export default function Form({ item, lookups, entities }: Props) {
                         <input type="number" step="any" className={inp} value={data.cost_price} onChange={(e) => set('cost_price', e.target.value)} />
                     </L>
                     {data.type === 'goods' && (
+                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <input type="checkbox" checked={data.track_serial} onChange={(e) => set('track_serial', e.target.checked)} />
+                            Lacak nomor serial (tiap unit wajib diinput saat beli/jual)
+                        </label>
+                    )}
+                    {data.type === 'goods' && (
                         <L label="Stok minimum (satuan dasar)">
                             <input type="number" step="any" className={inp} value={data.min_stock} onChange={(e) => set('min_stock', e.target.value)} />
                         </L>

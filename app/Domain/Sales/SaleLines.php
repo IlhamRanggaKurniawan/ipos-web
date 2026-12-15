@@ -61,6 +61,8 @@ final class SaleLines
                     'disc2' => $has('disc2') ? (string) $l['disc2'] : $item->disc2,
                     'disc3' => $has('disc3') ? (string) $l['disc3'] : $item->disc3,
                     'line_discount' => $has('line_discount') ? (string) $l['line_discount'] : '0',
+                    'serials' => (array) ($l['serials'] ?? []),
+                    'order_line_id' => $l['order_line_id'] ?? null,
                 ],
             ];
         }

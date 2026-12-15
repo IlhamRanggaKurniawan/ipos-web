@@ -11,7 +11,7 @@ class CustomerPoint extends Model
 
     protected $table = 'customer_point_ledger';
 
-    protected $fillable = ['customer_id', 'sale_id', 'date', 'type', 'points', 'memo'];
+    protected $fillable = ['customer_id', 'sale_id', 'sale_return_id', 'date', 'type', 'points', 'memo'];
 
     protected function casts(): array
     {

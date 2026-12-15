@@ -1,3 +1,7 @@
+import { connect, downloadBytes, fromBase64, isConnected, printerSupport, reconnect, sendBytes } from '@/lib/printer';
+import axios from 'axios';
+import { useEffect, useState } from 'react';
+
 export type ReceiptData = {
     id: number;
     company: { name: string | null; address: string | null; phone: string | null };
@@ -7,7 +11,7 @@ export type ReceiptData = {
     cashier: string | null;
     customer: string | null;
     department: string | null;
-    lines: { name: string; qty: string; unit: string; price: string; total: string }[];
+    lines: { name: string; qty: string; unit: string; price: string; total: string; serials?: string[] }[];
     gross_total: string;
     discount: string;
     total: string;
@@ -26,6 +30,30 @@ type Props = {
 const money = (v: string | number) => Number(v).toLocaleString('id-ID');
 
 export default function Receipt({ data, width, onWidth, tendered, change, onClose }: Props) {
+    const [ready, setReady] = useState(isConnected());
+    const [msg, setMsg] = useState('');
+    const cols = width === 58 ? 32 : 48;
+
+    useEffect(() => { reconnect().then(setReady); }, []);
+
+    const escpos = async (mode: 'print' | 'file') => {
+        setMsg('');
+        try {
+            const r = await axios.get(route('sales.pos.escpos', data.id), {
+                params: { cols, drawer: localStorage.getItem('printer.drawer') === '1' ? 1 : 0, tendered, change },
+            });
+            const bytes = fromBase64(r.data.data);
+            if (mode === 'file') downloadBytes(bytes, `${data.number.replace(/[^A-Za-z0-9_-]/g, '_')}.bin`);
+            else await sendBytes(bytes);
+        } catch (e: any) {
+            setMsg(e?.message ?? 'Gagal mencetak.');
+        }
+    };
+
+    const pair = async (kind: 'serial' | 'usb') => {
+        setMsg('');
+        try { await connect(kind); setReady(true); } catch (e: any) { setMsg(e?.message ?? 'Gagal menyambung.'); }
+    };
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:bg-transparent">
             <style>{`@media print {
@@ -51,6 +79,7 @@ export default function Receipt({ data, width, onWidth, tendered, change, onClos
                     {data.lines.map((l, i) => (
                         <div key={i} className="mb-1">
                             <div>{l.name}</div>
+                            {l.serials && l.serials.length > 0 && <div>SN: {l.serials.join(', ')}</div>}
                             <div className="flex justify-between">
                                 <span>{l.qty} {l.unit} x {money(l.price)}</span>
                                 <span>{money(l.total)}</span>
@@ -73,6 +102,26 @@ export default function Receipt({ data, width, onWidth, tendered, change, onClos
                     )}
                     <div className="my-1 border-t border-dashed border-black" />
                     <div className="text-center">Terima kasih</div>
+                </div>
+
+                <div className="mt-3 space-y-1 border-t pt-2 text-xs print:hidden">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {ready ? (
+                            <button onClick={() => escpos('print')} className="rounded bg-green-600 px-3 py-1 text-white">Cetak ESC/POS</button>
+                        ) : (
+                            <>
+                                {printerSupport.serial && <button onClick={() => pair('serial')} className="rounded bg-gray-100 px-2 py-1">Sambung printer (serial/Bluetooth)</button>}
+                                {printerSupport.usb && <button onClick={() => pair('usb')} className="rounded bg-gray-100 px-2 py-1">Sambung printer (USB)</button>}
+                                {!printerSupport.serial && !printerSupport.usb && <span className="text-gray-500">Browser tidak mendukung printer langsung.</span>}
+                            </>
+                        )}
+                        <button onClick={() => escpos('file')} className="rounded bg-gray-100 px-2 py-1">Unduh .bin</button>
+                        <label className="flex items-center gap-1">
+                            <input type="checkbox" defaultChecked={localStorage.getItem('printer.drawer') === '1'} onChange={(e) => localStorage.setItem('printer.drawer', e.target.checked ? '1' : '0')} />
+                            Buka laci uang
+                        </label>
+                    </div>
+                    {msg && <div className="text-red-600">{msg}</div>}
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-2 print:hidden">
