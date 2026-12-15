@@ -535,3 +535,59 @@
 
 ### Pengujian
 - Uji otomatis ditulis pengguna. Dicek manual (di-rollback): backup lalu restore perusahaan 1 mengembalikan 78 baris dan jumlah debit yang sama, kolom reversed_by terpulihkan, backup perusahaan lain ditolak, acuan ke grup pelanggan perusahaan lain ditolak; pengguna dibuat, Administrator terakhir dan hapus diri sendiri dijaga; undangan: token tidak tersimpan mentah, sekali pakai, kedaluwarsa ditolak, akun dibuat di perusahaan dan peran yang benar; izin peran hanya menerima nama sah. Seluruh halaman Pengaturan, Laporan, Tutup Periode, dan Saldo Awal merespons 200 lewat kernel HTTP; tampilan di browser belum dicoba.
+
+## [018] 2026-12-16 - P2 (bagian 1): multi sales, komisi, point pelanggan, laporan tambahan, pesanan jual/beli dan DP
+
+### Perubahan
+- Faktur penjualan boleh memiliki sampai 4 sales dengan persentase yang berjumlah 100% (BR-15).
+- Point pelanggan (BR-10): perolehan = lantai(total / point_per_amount) bila mode grup bukan "tanpa"; penukaran poin menjadi potongan faktur (poin x point_value). Mode grup tidak dapat diubah setelah ada mutasi poin.
+- Laporan baru: komisi sales, pembayaran kartu, penjualan per supplier, saldo poin pelanggan, analisa laba per item, neraca lajur.
+- Pesanan jual dan pesanan beli dengan DP (BR-09): DP dijurnal saat dicatat; pesanan dijadikan faktur lewat tautan "Jadikan faktur" (`?order=ID`); DP mengurangi tagihan/hutang faktur. Membatalkan faktur membuka kembali pesanan; membatalkan pesanan membalik jurnal DP.
+
+### Berkas
+- Ditambah: app/Domain/Orders/{Models/*,Actions/SaveOrder.php,Http/OrderController.php}, app/Domain/Sales/Models/{SaleSalesperson,CustomerPoint}.php, app/Domain/Reports/Definitions/ExtraReports.php, resources/js/Pages/Orders/{Index,Form}.tsx, dua migrasi.
+- Diubah: PostSale, PostPurchase, SaleController, PurchaseDocumentController, Sale, Purchase, CustomerGroup, ReportRegistry, JournalSources, DocumentTypes, PermissionRegistry, ProvisionAccounting, SalesMenu, PurchasingMenu, routes/web.php, Sales/Sales/Form.tsx, Purchasing/Purchases/Form.tsx.
+
+### Database
+- Migrasi: 2026_12_16_100001_create_sale_salespeople_and_point_ledger; 2026_12_16_110001_create_order_tables (sale_orders, purchase_orders, baris, DP; kolom order_id dan deposit_applied pada sales dan purchases). Rollback: ya.
+
+### Aturan bisnis dan konfigurasi
+- BR-09, BR-10, BR-15, BR-16, BR-20. Izin baru: sales.sale_order.*, purchasing.purchase_order.*, report.<slug>.view untuk 6 laporan baru. Nomor: SO dan PO.
+- Jurnal DP: jual Dr Kas/Bank, Cr Uang Muka Pelanggan; beli Dr Uang Muka Supplier, Cr Kas/Bank. Saat faktur: akun uang muka dibalik dan sisa dibayar/dihutangkan. DP tidak boleh melebihi total pesanan maupun total faktur. Pesanan yang sudah menjadi faktur terkunci; pelanggan/supplier faktur harus sama dengan pesanan.
+- [VERIFIKASI] penukaran poin mode "tukar barang" diperlakukan sebagai potongan; retur jual tidak membalik poin; komisi dikurangi seluruh retur pada faktur; penyesuaian neraca lajur = jurnal manual.
+- PPN tetap tidak diimplementasikan.
+
+### Langkah menjalankan
+- php artisan migrate
+- php artisan app:sync-companies
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual (di-rollback): sales 60/40 diterima dan 50% ditolak; poin diperoleh, ditukar, ditolak bila kurang, dan pulih saat faktur dibatalkan; komisi dan laporan tambahan benar pada data sintetis; pesanan dengan DP: jurnal uang muka, DP melebihi total ditolak, pesanan ganda ditolak, pembatalan faktur membuka pesanan, jurnal seimbang; halaman pesanan dan form faktur dari pesanan menjawab 200. Laporan "pembayaran kartu" belum dicoba dengan data (belum ada Bank).
+
+## [019] 2026-12-16 - P2 (bagian 2): gambar item, cetak barcode, import Excel, grafik dashboard
+
+### Perubahan
+- Gambar item: unggah/hapus di form item (JPG/PNG/WebP maks. 2 MB), tampil di daftar item dan pencarian item pada form transaksi.
+- Cetak barcode: tombol "Barcode" per item membuka halaman label Code 128 (satu label per satuan berbarcode; tanpa barcode memakai kode item) siap cetak.
+- Import Excel (.xlsx) untuk Barang & Jasa, Pelanggan, dan Supplier: templat diunduh dari aplikasi, validasi per baris, semua-atau-tidak-sama-sekali, maksimal 2000 baris.
+- Dashboard: grafik garis penjualan/pembelian 30 hari, batang 5 item terlaris, kartu piutang/hutang beredar dan jumlah item di bawah stok minimum. Tiap blok hanya tampil bila pengguna berizin atas laporan sumbernya.
+
+### Berkas
+- Ditambah: app/Support/Barcode/Code128.php, app/Domain/Master/Actions/SetItemImage.php, app/Domain/Master/Import/MasterImport.php, app/Domain/Master/Http/Controllers/{ItemImageController,ItemBarcodeController,ImportController}.php, app/Domain/Reports/DashboardData.php, resources/views/items/barcodes.blade.php, resources/js/Pages/Master/Import.tsx.
+- Diubah: ItemController, MasterEntities (tab Import Excel), HandleInertiaRequests (flash galat impor), routes/web.php, Master/Items/{Index,Form}.tsx, Components/ItemPicker.tsx, Pages/Dashboard.tsx.
+
+### Database
+- Tidak ada migrasi (kolom items.image_path sudah ada).
+
+### Aturan bisnis dan konfigurasi
+- BR-20: gambar disimpan di disk privat `item-images/{company_id}/` dengan nama acak dan hanya disajikan lewat rute terautentikasi yang memakai scope tenant (item perusahaan lain = 404). Jenis berkas diperiksa dari isi, bukan dari ekstensi.
+- Penyimpangan dari spesifikasi: barcode dibuat dengan pembuat Code 128 sendiri (PHP, SVG) alih-alih JsBarcode agar tanpa paket tambahan.
+- Import memakai izin `master.item|customer|supplier.create`; item memakai SaveItem (mode harga tunggal), jenis/merek/satuan/grup harus sudah ada di master dan tidak dibuat otomatis. Rakitan dan harga bertingkat tidak diimpor. Tidak ada izin baru.
+- Dashboard: angka hutang/piutang memakai amount - paid - returned.
+
+### Langkah menjalankan
+- npm run build
+
+### Pengujian
+- Uji otomatis ditulis pengguna. Dicek manual: simbol Code 128 untuk 'A' dan '123456' sesuai perhitungan checksum; unggah gambar PNG, penyajian 200 image/png, item perusahaan lain 404, berkas berisi teks yang menyamar sebagai PNG ditolak, hapus gambar membersihkan berkas; halaman barcode menghasilkan jumlah label sesuai salinan; import item/pelanggan/supplier valid tersimpan, berkas bermasalah melaporkan semua galat per baris dan tidak menyimpan apa pun (di-rollback); halaman import, templat, dan dashboard menjawab 200. Grafik dashboard belum dicek dengan data transaksi (data uji kosong) dan belum dilihat di peramban.

@@ -13,14 +13,14 @@ class Purchase extends TenantModel
 {
     protected $fillable = [
         'number', 'date', 'supplier_id', 'department_id', 'supplier_invoice', 'subtotal', 'discount', 'total',
-        'payment_method', 'bank_id', 'due_date', 'memo',
+        'payment_method', 'bank_id', 'due_date', 'memo', 'order_id', 'deposit_applied',
     ];
 
     protected function casts(): array
     {
         return [
             'date' => 'date', 'due_date' => 'date',
-            'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'total' => 'decimal:2',
+            'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'total' => 'decimal:2', 'deposit_applied' => 'decimal:2',
         ];
     }
 

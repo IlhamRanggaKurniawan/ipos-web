@@ -8,6 +8,7 @@ use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemUnit;
 use App\Domain\Master\Models\Supplier;
+use App\Domain\Orders\Models\PurchaseOrder;
 use App\Domain\Purchasing\Actions\PostPurchase;
 use App\Domain\Purchasing\Actions\PostPurchaseReturn;
 use App\Domain\Purchasing\Models\Purchase;
@@ -74,12 +75,12 @@ class PurchaseDocumentController extends Controller
         ]);
     }
 
-    public function create(string $kind): Response
+    public function create(Request $request, string $kind): Response
     {
         $cfg = $this->config($kind);
         Gate::authorize("purchasing.{$cfg['form']}.create");
 
-        return $this->form($kind, null);
+        return $this->form($kind, $kind === 'purchases' && $request->filled('order') ? $this->fromOrder((int) $request->query('order')) : null);
     }
 
     public function edit(string $kind, int $id): Response
@@ -209,6 +210,7 @@ class PurchaseDocumentController extends Controller
                 'bank_id' => ['nullable', 'required_if:payment_method,debit,credit_card', TenantRule::exists('banks')],
                 'due_days' => ['nullable', 'integer', 'between:0,100'],
                 'supplier_invoice' => ['nullable', 'string', 'max:50'],
+                'order_id' => ['nullable', TenantRule::exists('purchase_orders')],
                 'discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
                 'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999999999'],
                 'lines.*.price' => ['required', 'numeric', 'min:0', 'max:9999999999999'],
@@ -265,6 +267,9 @@ class PurchaseDocumentController extends Controller
             'bank_id' => (string) ($p->bank_id ?? ''),
             'due_days' => $p->due_date ? (string) (int) abs(round($p->date->diffInDays($p->due_date))) : '',
             'supplier_invoice' => $p->supplier_invoice ?? '',
+            'order_id' => $p->order_id ? (string) $p->order_id : '',
+            'order_number' => $p->order_id ? (string) PurchaseOrder::query()->whereKey($p->order_id)->value('number') : '',
+            'deposit' => Decimal::trim($p->deposit_applied),
             'discount' => Decimal::trim($p->discount),
             'memo' => $p->memo ?? '',
             'lines' => $p->lines->map(fn ($l) => [
@@ -277,6 +282,26 @@ class PurchaseDocumentController extends Controller
                 'disc2' => Decimal::trim($l->disc2),
                 'disc3' => Decimal::trim($l->disc3),
                 'units' => $this->unitsOf($units, $l->item_id),
+            ])->values()->all(),
+        ];
+    }
+
+    /** BR-09: pesanan beli terbuka dijadikan draf faktur; DP-nya mengurangi hutang. */
+    private function fromOrder(int $orderId): array
+    {
+        $o = PurchaseOrder::query()->with('lines')->findOrFail($orderId);
+        abort_if($o->status !== 'open', 403, 'Pesanan sudah menjadi faktur.');
+        [$items, $units] = $this->lineLookups($o->lines->pluck('item_id')->unique()->all());
+
+        return [
+            'date' => now()->toDateString(), 'supplier_id' => (string) $o->supplier_id, 'department_id' => (string) $o->department_id,
+            'payment_method' => 'cash', 'bank_id' => '', 'due_days' => '', 'supplier_invoice' => '',
+            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim($o->depositTotal()),
+            'discount' => Decimal::trim($o->discount), 'memo' => $o->memo ?? '',
+            'lines' => $o->lines->map(fn ($l) => [
+                'item_id' => (string) $l->item_id, 'label' => $items[$l->item_id]->code.' - '.$items[$l->item_id]->name, 'unit_id' => (string) $l->unit_id,
+                'qty' => Decimal::trim($l->qty), 'price' => Decimal::trim($l->price), 'disc1' => Decimal::trim($l->disc1),
+                'disc2' => Decimal::trim($l->disc2), 'disc3' => Decimal::trim($l->disc3), 'units' => $this->unitsOf($units, $l->item_id),
             ])->values()->all(),
         ];
     }

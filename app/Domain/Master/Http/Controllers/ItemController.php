@@ -43,6 +43,7 @@ class ItemController extends Controller
                 'price_mode' => $i->price_mode,
                 'sell_status' => $i->sell_status,
                 'cost_price' => $i->cost_price,
+                'has_image' => (bool) $i->image_path,
             ]);
 
         return Inertia::render('Master/Items/Index', [
@@ -75,6 +76,7 @@ class ItemController extends Controller
             'code' => $i->code,
             'name' => $i->name,
             'type' => $i->type,
+            'has_image' => (bool) $i->image_path,
             'base_unit_id' => $i->base_unit_id,
             'units' => $i->units->map(fn ($u) => [
                 'unit_id' => $u->unit_id,
@@ -171,6 +173,7 @@ class ItemController extends Controller
             'disc3' => $this->num($i->disc3),
             'min_stock' => $this->num($i->min_stock),
             'track_serial' => (bool) $i->track_serial,
+            'has_image' => (bool) $i->image_path,
             // Baris pertama selalu satuan dasar.
             'units' => $i->units->sortBy(fn ($u) => $u->unit_id === $i->base_unit_id ? 0 : 1)->values()->map(fn ($u) => [
                 'unit_id' => (string) $u->unit_id,

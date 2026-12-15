@@ -1,6 +1,6 @@
 import MasterTabs, { Tab } from '@/Components/MasterTabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 
@@ -17,6 +17,7 @@ type CompRow = {
 };
 type ItemData = {
     id?: number;
+    has_image?: boolean;
     code: string;
     name: string;
     type: string;
@@ -162,6 +163,19 @@ export default function Form({ item, lookups, entities }: Props) {
             <Head title={item ? 'Ubah item' : 'Tambah item'} />
             <form onSubmit={submit} className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
                 <MasterTabs entities={entities} active="items" />
+
+                {item?.id && (
+                    <section className="flex items-center gap-4 rounded bg-white p-4 shadow-sm">
+                        {item.has_image ? <img src={route('master.items.image', item.id)} alt="" className="h-24 w-24 rounded border object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded border text-xs text-gray-400">Tanpa gambar</div>}
+                        <div className="space-y-2 text-sm">
+                            <label className="block">Gambar item (JPG/PNG/WebP, maks. 2 MB)
+                                <input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block text-sm"
+                                    onChange={(e) => { const f = e.target.files?.[0]; if (f) router.post(route('master.items.image.store', item.id), { image: f }, { forceFormData: true, preserveScroll: true }); }} />
+                            </label>
+                            {item.has_image && <button type="button" className="text-red-600" onClick={() => router.delete(route('master.items.image.destroy', item.id!), { preserveScroll: true })}>Hapus gambar</button>}
+                        </div>
+                    </section>
+                )}
 
                 {Object.keys(errors).length > 0 && (
                     <ul className="list-disc rounded bg-red-50 p-3 pl-6 text-sm text-red-700">

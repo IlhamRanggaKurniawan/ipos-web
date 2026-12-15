@@ -14,6 +14,7 @@ type Row = {
     price_mode: string;
     sell_status: string;
     cost_price: string;
+    has_image: boolean;
 };
 type Props = {
     entities: Tab[];
@@ -85,7 +86,12 @@ export default function Index({ entities, rows, filters, can }: Props) {
                             {rows.data.map((r) => (
                                 <tr key={r.id} className="border-t">
                                     <td className="px-4 py-2">{r.code}</td>
-                                    <td className="px-4 py-2">{r.name}</td>
+                                    <td className="px-4 py-2">
+                                        <div className="flex items-center gap-2">
+                                            {r.has_image && <img src={route('master.items.image', r.id)} alt="" className="h-8 w-8 rounded object-cover" />}
+                                            {r.name}
+                                        </div>
+                                    </td>
                                     <td className="px-4 py-2">{TYPE[r.type]}</td>
                                     <td className="px-4 py-2">{r.category ?? '-'}</td>
                                     <td className="px-4 py-2">{r.brand ?? '-'}</td>
@@ -93,6 +99,7 @@ export default function Index({ entities, rows, filters, can }: Props) {
                                     <td className="px-4 py-2">{MODE[r.price_mode]}</td>
                                     <td className="px-4 py-2">{r.sell_status === 'active' ? 'Dijual' : 'Tidak dijual'}</td>
                                     <td className="space-x-3 px-4 py-2 text-right">
+                                        <a href={route('master.items.barcodes', { ids: String(r.id) })} target="_blank" className="text-gray-600">Barcode</a>
                                         {can.update && (
                                             <Link href={route('master.items.edit', r.id)} className="text-indigo-600">Ubah</Link>
                                         )}

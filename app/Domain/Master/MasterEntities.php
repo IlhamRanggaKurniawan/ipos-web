@@ -140,6 +140,10 @@ final class MasterEntities
             }
         }
 
+        if (Gate::any(['master.item.create', 'master.customer.create', 'master.supplier.create'])) {
+            $tabs[] = ['slug' => 'import', 'title' => 'Import Excel', 'href' => route('master.import.index')];
+        }
+
         return $tabs;
     }
 

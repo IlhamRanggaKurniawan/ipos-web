@@ -2,7 +2,10 @@
 
 use App\Domain\Sales\Http\Controllers\PosController;
 use App\Domain\Master\Http\Controllers\MasterEntityController;
+use App\Domain\Master\Http\Controllers\ImportController;
+use App\Domain\Master\Http\Controllers\ItemBarcodeController;
 use App\Domain\Master\Http\Controllers\ItemController;
+use App\Domain\Master\Http\Controllers\ItemImageController;
 use App\Domain\Accounting\Http\Controllers\AccountController;
 use App\Domain\Inventory\Http\Controllers\StockReportController;
 use App\Domain\Accounting\Http\Controllers\AccountSettingController;
@@ -25,6 +28,8 @@ use App\Domain\Accounting\Http\Controllers\JournalController;
 use App\Domain\Accounting\Http\Controllers\OpeningBalanceController;
 use App\Domain\Accounting\Http\Controllers\OpeningDebtController;
 use App\Domain\Accounting\Http\Controllers\PeriodController;
+use App\Domain\Orders\Http\OrderController;
+use App\Domain\Reports\DashboardData;
 use App\Domain\Reports\Http\ReportController;
 use App\Domain\Settings\Http\Controllers\BackupController;
 use App\Domain\Settings\Http\Controllers\InvitationAcceptController;
@@ -44,8 +49,8 @@ Route::get('/', function () {
     ]);
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
+Route::get('/dashboard', function (DashboardData $data) {
+    return Inertia::render('Dashboard', ['charts' => $data->build()]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -67,6 +72,13 @@ Route::middleware('auth')->prefix('master')->name('master.')
 Route::middleware('auth')->prefix('master')->name('master.')->group(function () {
     Route::get('items', [ItemController::class, 'index'])->name('items.index');
     Route::get('items/lookup', [ItemController::class, 'lookup'])->name('items.lookup');
+    Route::get('import', [ImportController::class, 'index'])->name('import.index');
+    Route::get('import/{kind}/template', [ImportController::class, 'template'])->name('import.template');
+    Route::post('import/{kind}', [ImportController::class, 'store'])->name('import.store');
+    Route::get('items/barcodes', ItemBarcodeController::class)->name('items.barcodes');
+    Route::get('items/{id}/image', [ItemImageController::class, 'show'])->whereNumber('id')->name('items.image');
+    Route::post('items/{id}/image', [ItemImageController::class, 'store'])->whereNumber('id')->name('items.image.store');
+    Route::delete('items/{id}/image', [ItemImageController::class, 'destroy'])->whereNumber('id')->name('items.image.destroy');
     Route::get('items/create', [ItemController::class, 'create'])->name('items.create');
     Route::post('items', [ItemController::class, 'store'])->name('items.store');
     Route::get('items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->name('items.edit');
@@ -257,6 +269,19 @@ Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(func
 Route::middleware(['guest', 'throttle:10,1'])->group(function () {
     Route::get('invitation/{token}', [InvitationAcceptController::class, 'show'])->where('token', '[A-Za-z0-9]+')->name('invitation.show');
     Route::post('invitation/{token}', [InvitationAcceptController::class, 'store'])->where('token', '[A-Za-z0-9]+')->name('invitation.store');
+});
+
+Route::middleware('auth')->group(function () {
+    foreach (['sales' => 'sale', 'purchasing' => 'purchase'] as $module => $kind) {
+        Route::prefix("{$module}/orders")->name("{$module}.orders.")->group(function () use ($kind) {
+            Route::get('/', [OrderController::class, 'index'])->defaults('kind', $kind)->name('index');
+            Route::get('create', [OrderController::class, 'create'])->defaults('kind', $kind)->name('create');
+            Route::post('/', [OrderController::class, 'store'])->defaults('kind', $kind)->name('store');
+            Route::get('{id}/edit', [OrderController::class, 'edit'])->defaults('kind', $kind)->whereNumber('id')->name('edit');
+            Route::put('{id}', [OrderController::class, 'update'])->defaults('kind', $kind)->whereNumber('id')->name('update');
+            Route::delete('{id}', [OrderController::class, 'destroy'])->defaults('kind', $kind)->whereNumber('id')->name('destroy');
+        });
+    }
 });
 
 Route::middleware('auth')->prefix('reports')->name('reports.')->group(function () {

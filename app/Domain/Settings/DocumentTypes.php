@@ -21,6 +21,8 @@ final class DocumentTypes
         'cash_in' => 'Kas Masuk',
         'cash_out' => 'Kas Keluar',
         'cash_transfer' => 'Transfer Kas',
+        'sale_order' => 'Pesanan Jual',
+        'purchase_order' => 'Pesanan Beli',
         'opening_payable' => 'Hutang Awal',
         'opening_receivable' => 'Piutang Awal',
     ];

@@ -14,6 +14,10 @@ final class PurchasingMenu
             $tabs[] = ['slug' => 'purchases', 'title' => 'Pembelian', 'href' => route('purchasing.documents.index', 'purchases')];
         }
 
+        if (Gate::allows('purchasing.purchase_order.view')) {
+            $tabs[] = ['slug' => 'orders', 'title' => 'Pesanan Beli', 'href' => route('purchasing.orders.index')];
+        }
+
         if (Gate::allows('purchasing.purchase_return.view')) {
             $tabs[] = ['slug' => 'returns', 'title' => 'Retur Beli', 'href' => route('purchasing.documents.index', 'returns')];
         }

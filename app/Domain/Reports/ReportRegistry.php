@@ -4,6 +4,7 @@ namespace App\Domain\Reports;
 
 use App\Domain\Reports\Definitions\AccountingReports;
 use App\Domain\Reports\Definitions\DebtReports;
+use App\Domain\Reports\Definitions\ExtraReports;
 use App\Domain\Reports\Definitions\MasterReports;
 use App\Domain\Reports\Definitions\StockReports;
 use App\Domain\Reports\Definitions\TradeReports;
@@ -24,6 +25,7 @@ final class ReportRegistry
             DebtReports::definitions(),
             StockReports::definitions(),
             AccountingReports::definitions(),
+            ExtraReports::definitions(),
         );
     }
 
@@ -80,7 +82,7 @@ final class ReportRegistry
     {
         $company = CurrentCompany::id();
         $table = fn (string $t, string $label) => DB::table($t)->where('company_id', $company)->whereNull('deleted_at')
-            ->orderBy($label === 'name' ? 'name' : 'code')->limit(2000)->get(['id', 'code', 'name'])
+            ->orderBy($label === 'name' ? 'name' : 'code')->limit(2000)->get($label === 'name' ? ['id', 'name'] : ['id', 'code', 'name'])
             ->map(fn ($r) => ['value' => (string) $r->id, 'label' => $label === 'name' ? $r->name : "{$r->code} - {$r->name}"])->all();
 
         return match ($filter['options'] ?? '') {
@@ -89,6 +91,8 @@ final class ReportRegistry
             'customers' => $table('customers', 'name'),
             'items' => $table('items', 'code'),
             'accounts' => $table('accounts', 'code'),
+            'salespersons' => $table('salespersons', 'code'),
+            'banks' => $table('banks', 'name'),
             default => $filter['values'] ?? [],
         };
     }

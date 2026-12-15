@@ -13,6 +13,9 @@ use App\Domain\Master\Models\CustomerGroup;
 use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\ItemAssemblyComponent;
 use App\Domain\Master\Models\ItemUnit;
+use App\Domain\Master\Models\Salesperson;
+use App\Domain\Orders\Models\SaleOrder;
+use App\Domain\Sales\Models\CustomerPoint;
 use App\Domain\Sales\Models\Receivable;
 use App\Domain\Sales\Models\Sale;
 use App\Domain\Sales\Models\SaleReturn;
@@ -48,16 +51,29 @@ final class PostSale
 
             $digits = GeneralSettings::decimalDigits();
             $scale = min($digits, 2);
-            $level = (int) (CustomerGroup::query()->whereKey($customer->group_id)->value('level') ?? 1); // BR-02
-
-            $lines = SaleLines::resolve($data['lines'], $level);
-            $calc = SaleCalculator::compute($lines, (string) ($data['discount'] ?? '0'), $digits);
-            $payments = $this->payments($data['payments'] ?? [], $calc['total'], $scale);
-            $credit = $this->sumOf($payments, 'credit', $scale);
+            $group = CustomerGroup::query()->find($customer->group_id);
+            $level = (int) ($group?->level ?? 1); // BR-02
 
             if ($doc) {
                 $this->release($doc);
             }
+
+            $salespeople = $this->salespeople($data['salespeople'] ?? []);
+            $redeem = (int) ($data['redeem_points'] ?? 0);
+            $pointDiscount = $this->pointDiscount($customer, $group, $redeem);
+
+            $lines = SaleLines::resolve($data['lines'], $level);
+            $invoiceDiscount = bcadd((string) ($data['discount'] ?? '0'), $pointDiscount, 2);
+            $calc = SaleCalculator::compute($lines, $invoiceDiscount, $digits);
+            $order = $this->order($data['order_id'] ?? null, $customer);
+            $deposit = $order ? $order->depositTotal() : '0';
+
+            if (bccomp($deposit, $calc['total'], $scale) > 0) {
+                StockLedger::fail("DP pesanan ({$deposit}) melebihi total faktur ({$calc['total']}); kurangi DP pada pesanan atau tambah item.", 'order_id');
+            }
+
+            $payments = $this->payments($data['payments'] ?? [], bcsub($calc['total'], $deposit, $scale), $scale);
+            $credit = $this->sumOf($payments, 'credit', $scale);
 
             if (bccomp($credit, '0', 2) > 0) {
                 $this->assertCredit($customer, $credit);
@@ -74,6 +90,8 @@ final class PostSale
                 'discount' => $calc['discount'],
                 'total' => $calc['total'],
                 'cogs_total' => '0',
+                'order_id' => $order?->id,
+                'deposit_applied' => $deposit,
                 'memo' => $data['memo'] ?? null,
             ]);
 
@@ -111,6 +129,12 @@ final class PostSale
 
             $cogsTotal = $this->moveStock($lines, $created, $doc, $deptId);
 
+            foreach ($salespeople as $s) {
+                $doc->salespeople()->create($s);
+            }
+
+            $this->recordPoints($doc, $customer, $group, $redeem);
+
             foreach ($payments as $p) {
                 $doc->payments()->create($p);
             }
@@ -123,6 +147,8 @@ final class PostSale
                     'amount' => $credit,
                 ]);
             }
+
+            $order?->forceFill(['status' => 'invoiced'])->save();
 
             $this->postJournals($doc, $payments, $cogsTotal);
 
@@ -153,6 +179,17 @@ final class PostSale
 
         $this->unpost->handle('sale', $doc->id);
 
+        if ($doc->order_id) {
+            SaleOrder::query()->whereKey($doc->order_id)->update(['status' => 'open']); // DP kembali menunggu faktur berikutnya
+        }
+
+        CustomerPoint::query()->where('sale_id', $doc->id)->delete();
+
+        if (CustomerPoint::balance((int) $doc->customer_id) < 0) {
+            StockLedger::fail('Poin dari penjualan ini sudah dipakai pada penjualan lain; batalkan penjualan tersebut terlebih dahulu.', 'sale');
+        }
+
+        $doc->salespeople()->delete();
         $receivable?->delete();
         $doc->lines()->delete();
         $doc->payments()->delete();
@@ -207,6 +244,107 @@ final class PostSale
         $doc->save();
 
         return $total;
+    }
+
+    /** BR-09: pesanan harus terbuka dan milik pelanggan yang sama; DP-nya dipakai mengurangi tagihan. */
+    private function order(mixed $orderId, Customer $customer): ?SaleOrder
+    {
+        if (empty($orderId)) {
+            return null;
+        }
+
+        $order = SaleOrder::query()->lockForUpdate()->find((int) $orderId);
+
+        if (! $order) {
+            StockLedger::fail('Pesanan jual tidak ditemukan.', 'order_id');
+        }
+
+        if ($order->status !== 'open') {
+            StockLedger::fail("Pesanan {$order->number} sudah menjadi faktur.", 'order_id');
+        }
+
+        if ((int) $order->customer_id !== (int) $customer->id) {
+            StockLedger::fail('Pelanggan faktur harus sama dengan pelanggan pesanan.', 'order_id');
+        }
+
+        return $order;
+    }
+
+    /** BR-15: sampai 4 sales berbeda, bagian komisi total 100%. Kosong berarti tanpa sales. */
+    private function salespeople(array $input): array
+    {
+        $rows = array_values(array_filter($input, fn ($s) => ! empty($s['salesperson_id'])));
+
+        if ($rows === []) {
+            return [];
+        }
+
+        if (count($rows) > 4) {
+            StockLedger::fail('Satu faktur maksimal 4 sales.', 'salespeople');
+        }
+
+        $ids = array_map(fn ($s) => (int) $s['salesperson_id'], $rows);
+
+        if (count(array_unique($ids)) !== count($ids)) {
+            StockLedger::fail('Sales yang sama tidak boleh dipilih dua kali.', 'salespeople');
+        }
+
+        if (Salesperson::query()->whereIn('id', $ids)->where('is_active', true)->count() !== count($ids)) {
+            StockLedger::fail('Sales tidak ditemukan atau nonaktif.', 'salespeople');
+        }
+
+        $sum = '0';
+        $out = [];
+
+        foreach ($rows as $s) {
+            $share = Decimal::round((string) ($s['share_pct'] ?? 0), 2);
+
+            if (bccomp($share, '0', 2) <= 0) {
+                StockLedger::fail('Bagian komisi sales harus lebih dari 0%.', 'salespeople');
+            }
+
+            $sum = bcadd($sum, $share, 2);
+            $out[] = ['salesperson_id' => (int) $s['salesperson_id'], 'share_pct' => $share];
+        }
+
+        if (bccomp($sum, '100', 2) !== 0) {
+            StockLedger::fail("Total bagian komisi sales harus 100% (sekarang {$sum}%).", 'salespeople');
+        }
+
+        return $out;
+    }
+
+    /** BR-10: poin ditukar menjadi potongan faktur sebesar poin x nilai poin grup [VERIFIKASI untuk mode tukar barang]. */
+    private function pointDiscount(Customer $customer, ?CustomerGroup $group, int $redeem): string
+    {
+        if ($redeem <= 0) {
+            return '0';
+        }
+
+        if (! $group || $group->point_mode === 'none' || bccomp($group->point_value, '0', 2) <= 0) {
+            StockLedger::fail('Grup pelanggan ini tidak memakai point.', 'redeem_points');
+        }
+
+        if ($redeem > CustomerPoint::balance($customer->id)) {
+            StockLedger::fail('Poin pelanggan tidak cukup.', 'redeem_points');
+        }
+
+        return bcmul((string) $redeem, $group->point_value, 2);
+    }
+
+    private function recordPoints(Sale $doc, Customer $customer, ?CustomerGroup $group, int $redeem): void
+    {
+        if ($redeem > 0) {
+            CustomerPoint::create(['customer_id' => $customer->id, 'sale_id' => $doc->id, 'date' => $doc->date, 'type' => 'redeem', 'points' => -$redeem, 'memo' => 'Tukar poin '.$doc->number]);
+        }
+
+        if ($group && $group->point_mode !== 'none' && bccomp($group->point_per_amount, '0', 2) > 0) {
+            $earned = (int) bcdiv($doc->total, $group->point_per_amount, 0);
+
+            if ($earned > 0) {
+                CustomerPoint::create(['customer_id' => $customer->id, 'sale_id' => $doc->id, 'date' => $doc->date, 'type' => 'earn', 'points' => $earned, 'memo' => 'Belanja '.$doc->number]);
+            }
+        }
     }
 
     /** @return array<int, array{method:string, bank_id:?int, amount:string}> */
@@ -290,6 +428,10 @@ final class PostSale
                     : PaymentMethods::accountId($p['method'], $p['bank_id']);
 
                 $lines[] = ['account_id' => $account, 'debit' => $p['amount']];
+            }
+
+            if (bccomp($doc->deposit_applied, '0', 2) > 0) {
+                $lines[] = ['account_id' => AccountSetting::idFor('customer_deposit'), 'debit' => $doc->deposit_applied]; // BR-09
             }
 
             $discountTotal = bcsub($doc->gross_total, $doc->total, 2);

@@ -9,6 +9,7 @@ use App\Domain\Inventory\Actions\ReceiveStock;
 use App\Domain\Inventory\Actions\UnpostSource;
 use App\Domain\Inventory\StockDocumentLines;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Orders\Models\PurchaseOrder;
 use App\Domain\Purchasing\Models\Payable;
 use App\Domain\Purchasing\Models\Purchase;
 use App\Domain\Purchasing\Models\PurchaseReturn;
@@ -43,6 +44,13 @@ final class PostPurchase
                 $this->release($doc);
             }
 
+            $order = $this->order($data['order_id'] ?? null, (int) $data['supplier_id']);
+            $deposit = $order ? $order->depositTotal() : '0';
+
+            if (bccomp($deposit, $calc['total'], 2) > 0) {
+                StockLedger::fail("DP pesanan ({$deposit}) melebihi total faktur ({$calc['total']}).", 'order_id');
+            }
+
             $doc ??= new Purchase();
             $doc->fill([
                 'date' => $data['date'],
@@ -55,6 +63,8 @@ final class PostPurchase
                 'payment_method' => $method,
                 'bank_id' => PaymentMethods::needsBank($method) ? (int) $data['bank_id'] : null,
                 'memo' => $data['memo'] ?? null,
+                'order_id' => $order?->id,
+                'deposit_applied' => $deposit,
             ]);
 
             // BR-08: jatuh tempo = tanggal + N hari (pengaturan 0-100)
@@ -90,14 +100,18 @@ final class PostPurchase
                 );
             }
 
+            $order?->forceFill(['status' => 'invoiced'])->save();
+
             $this->postJournal($doc);
 
-            if ($method === 'credit' && bccomp($doc->total, '0', 2) > 0) {
+            $payable = bcsub($doc->total, $doc->deposit_applied, 2); // sisa setelah DP (BR-09)
+
+            if ($method === 'credit' && bccomp($payable, '0', 2) > 0) {
                 Payable::create([
                     'purchase_id' => $doc->id,
                     'supplier_id' => $doc->supplier_id,
                     'due_date' => $doc->due_date,
-                    'amount' => $doc->total,
+                    'amount' => $payable,
                 ]);
             }
 
@@ -128,6 +142,10 @@ final class PostPurchase
 
         $this->unpost->handle('purchase', $doc->id); // ditolak bila barangnya sudah terpakai (BR-06)
 
+        if ($doc->order_id) {
+            PurchaseOrder::query()->whereKey($doc->order_id)->update(['status' => 'open']);
+        }
+
         $payable?->delete();
         $doc->lines()->delete();
     }
@@ -142,9 +160,42 @@ final class PostPurchase
             ? AccountSetting::idFor('payable')
             : PaymentMethods::accountId($doc->payment_method, $doc->bank_id);
 
-        $this->journal->handle($doc->date, [
-            ['account_id' => AccountSetting::idFor('inventory'), 'debit' => $doc->total],
-            ['account_id' => $credit, 'credit' => $doc->total],
-        ], 'purchase', $doc->id, 'Pembelian '.$doc->number);
+        $lines = [['account_id' => AccountSetting::idFor('inventory'), 'debit' => $doc->total]];
+
+        if (bccomp($doc->deposit_applied, '0', 2) > 0) {
+            $lines[] = ['account_id' => AccountSetting::idFor('supplier_deposit'), 'credit' => $doc->deposit_applied]; // BR-09
+        }
+
+        $rest = bcsub($doc->total, $doc->deposit_applied, 2);
+
+        if (bccomp($rest, '0', 2) > 0) {
+            $lines[] = ['account_id' => $credit, 'credit' => $rest];
+        }
+
+        $this->journal->handle($doc->date, $lines, 'purchase', $doc->id, 'Pembelian '.$doc->number);
+    }
+
+    /** BR-09: pesanan beli harus terbuka dan milik supplier yang sama. */
+    private function order(mixed $orderId, int $supplierId): ?PurchaseOrder
+    {
+        if (empty($orderId)) {
+            return null;
+        }
+
+        $order = PurchaseOrder::query()->lockForUpdate()->find((int) $orderId);
+
+        if (! $order) {
+            StockLedger::fail('Pesanan beli tidak ditemukan.', 'order_id');
+        }
+
+        if ($order->status !== 'open') {
+            StockLedger::fail("Pesanan {$order->number} sudah menjadi faktur.", 'order_id');
+        }
+
+        if ((int) $order->supplier_id !== $supplierId) {
+            StockLedger::fail('Supplier faktur harus sama dengan supplier pesanan.', 'order_id');
+        }
+
+        return $order;
     }
 }

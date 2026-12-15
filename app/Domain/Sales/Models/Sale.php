@@ -13,7 +13,7 @@ class Sale extends TenantModel
 {
     protected $fillable = [
         'number', 'date', 'source', 'customer_id', 'department_id', 'gross_total', 'subtotal', 'discount',
-        'total', 'cogs_total', 'due_date', 'memo',
+        'total', 'cogs_total', 'due_date', 'memo', 'order_id', 'deposit_applied',
     ];
 
     protected function casts(): array
@@ -21,7 +21,7 @@ class Sale extends TenantModel
         return [
             'date' => 'date', 'due_date' => 'date',
             'gross_total' => 'decimal:2', 'subtotal' => 'decimal:2', 'discount' => 'decimal:2',
-            'total' => 'decimal:2', 'cogs_total' => 'decimal:2',
+            'total' => 'decimal:2', 'cogs_total' => 'decimal:2', 'deposit_applied' => 'decimal:2',
         ];
     }
 
@@ -33,6 +33,11 @@ class Sale extends TenantModel
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class);
+    }
+
+    public function salespeople(): HasMany
+    {
+        return $this->hasMany(SaleSalesperson::class);
     }
 
     public function receivable(): HasOne

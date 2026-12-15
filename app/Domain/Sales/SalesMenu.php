@@ -15,6 +15,10 @@ final class SalesMenu
             $tabs[] = ['slug' => 'pos-history', 'title' => 'Riwayat Kasir', 'href' => route('sales.pos.history')];
         }
 
+        if (Gate::allows('sales.sale_order.view')) {
+            $tabs[] = ['slug' => 'orders', 'title' => 'Pesanan Jual', 'href' => route('sales.orders.index')];
+        }
+
         if (Gate::allows('sales.sale_return.view')) {
             $tabs[] = ['slug' => 'returns', 'title' => 'Retur Jual', 'href' => route('sales.returns.index')];
         }

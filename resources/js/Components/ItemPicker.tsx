@@ -5,6 +5,7 @@ export type LookupItem = {
     id: number;
     code: string;
     name: string;
+    has_image?: boolean;
     base_unit_id: number;
     units: { unit_id: number; name: string }[];
 };
@@ -47,7 +48,10 @@ export default function ItemPicker({ onPick, type = 'goods', placeholder = 'Cari
                                     setResults([]);
                                 }}
                             >
-                                {r.code} - {r.name}
+                                <span className="flex items-center gap-2">
+                                    {r.has_image && <img src={route('master.items.image', r.id)} alt="" className="h-6 w-6 rounded object-cover" />}
+                                    {r.code} - {r.name}
+                                </span>
                             </button>
                         </li>
                     ))}

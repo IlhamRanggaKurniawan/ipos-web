@@ -46,6 +46,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'warning' => fn () => $request->session()->get('warning'),
+                'import_errors' => fn () => $request->session()->get('import_errors'),
+                'import_error_total' => fn () => $request->session()->get('import_error_total'),
             ],
             'nav' => fn () => $request->user() ? [
                 'master' => MasterEntities::tabs()[0]['href'] ?? null,

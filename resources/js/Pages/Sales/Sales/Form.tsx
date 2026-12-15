@@ -18,6 +18,7 @@ type Line = {
     units: { unit_id: number; name: string }[];
 };
 type Payment = { method: string; bank_id: string; amount: string };
+type SalesShare = { salesperson_id: string; share_pct: string };
 type Doc = {
     id?: number;
     number?: string;
@@ -27,12 +28,18 @@ type Doc = {
     due_days: string;
     discount: string;
     memo: string;
+    salespeople: SalesShare[];
+    redeem_points: string;
+    order_id?: string;
+    order_number?: string;
+    deposit?: string;
     lines: Line[];
     payments: Payment[];
 };
 type Props = {
     doc: Doc | null;
-    customers: { id: number; code: string; name: string }[];
+    customers: { id: number; code: string; name: string; points: number; point_value: string }[];
+    salespeople: { id: number; code: string; name: string }[];
     departments: { id: number; code: string; name: string }[];
     banks: { id: number; name: string }[];
     methods: { value: string; label: string }[];
@@ -52,7 +59,7 @@ function patch<T>(list: T[], i: number, p: Partial<T>): T[] {
     return list.map((r, idx) => (idx === i ? { ...r, ...p } : r));
 }
 
-export default function Form({ doc, customers, departments, banks, methods, defaultCustomerId, defaultDueDays, entities }: Props) {
+export default function Form({ doc, customers, salespeople, departments, banks, methods, defaultCustomerId, defaultDueDays, entities }: Props) {
     const firstCustomer = defaultCustomerId ? String(defaultCustomerId) : customers[0] ? String(customers[0].id) : '';
     const form = useForm<Doc>(
         doc ?? {
@@ -62,6 +69,8 @@ export default function Form({ doc, customers, departments, banks, methods, defa
             due_days: '',
             discount: '',
             memo: '',
+            salespeople: [],
+            redeem_points: '',
             lines: [],
             payments: [{ method: 'cash', bank_id: '', amount: '' }],
         },
@@ -73,7 +82,12 @@ export default function Form({ doc, customers, departments, banks, methods, defa
     const lineTotal = (l: Line) =>
         num(l.qty) * num(l.price) * (1 - num(l.disc1) / 100) * (1 - num(l.disc2) / 100) * (1 - num(l.disc3) / 100) - num(l.line_discount);
     const subtotal = data.lines.reduce((s, l) => s + lineTotal(l), 0);
-    const total = subtotal - num(data.discount);
+    const customer = customers.find((c) => String(c.id) === data.customer_id);
+    const pointValue = num(customer?.point_value ?? '0');
+    const pointDiscount = pointValue > 0 ? num(data.redeem_points) * pointValue : 0;
+    const shareSum = data.salespeople.reduce((s, x) => s + num(x.share_pct), 0);
+    const deposit = data.order_id ? num(data.deposit ?? '0') : 0; // BR-09: DP pesanan mengurangi tagihan
+    const total = subtotal - num(data.discount) - pointDiscount - deposit;
     const paid = data.payments.reduce((s, p) => s + num(p.amount), 0);
     const hasCredit = data.payments.some((p) => p.method === 'credit' && num(p.amount) > 0);
 
@@ -140,7 +154,7 @@ export default function Form({ doc, customers, departments, banks, methods, defa
 
     return (
         <AuthenticatedLayout header={<h2 className="text-xl font-semibold text-gray-800">Penjualan</h2>}>
-            <Head title={doc ? 'Ubah Penjualan' : 'Tambah Penjualan'} />
+            <Head title={doc?.id ? 'Ubah Penjualan' : 'Tambah Penjualan'} />
             <form onSubmit={submit} className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
                 <MasterTabs entities={entities} active="sales" />
 
@@ -187,6 +201,31 @@ export default function Form({ doc, customers, departments, banks, methods, defa
                                 onChange={(e) => form.setData('due_days', e.target.value)} />
                         </label>
                     )}
+                    {pointValue > 0 && (
+                        <label className="block text-sm font-medium text-gray-700">
+                            Tukar poin (saldo {customer?.points ?? 0}, 1 poin = Rp {rupiah(pointValue)})
+                            <input type="number" min={0} className={inp} value={data.redeem_points} onChange={(e) => form.setData('redeem_points', e.target.value)} />
+                        </label>
+                    )}
+                    <div className="space-y-1 md:col-span-4">
+                        <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                            Sales (maks. 4, total 100%)
+                            {data.salespeople.length < 4 && (
+                                <button type="button" className={small} onClick={() => form.setData('salespeople', [...data.salespeople, { salesperson_id: '', share_pct: data.salespeople.length === 0 ? '100' : '' }])}>+ Sales</button>
+                            )}
+                            {data.salespeople.length > 0 && <span className={shareSum === 100 ? 'text-green-700' : 'text-red-600'}>Total {shareSum}%</span>}
+                        </div>
+                        {data.salespeople.map((s, i) => (
+                            <div key={i} className="flex gap-2">
+                                <select className="rounded border-gray-300 text-sm" value={s.salesperson_id} onChange={(e) => form.setData('salespeople', patch(data.salespeople, i, { salesperson_id: e.target.value }))}>
+                                    <option value="">Pilih sales...</option>
+                                    {salespeople.map((p) => <option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}
+                                </select>
+                                <input type="number" step="any" className="w-24 rounded border-gray-300 text-sm" placeholder="%" value={s.share_pct} onChange={(e) => form.setData('salespeople', patch(data.salespeople, i, { share_pct: e.target.value }))} />
+                                <button type="button" className={small} onClick={() => form.setData('salespeople', data.salespeople.filter((_, x) => x !== i))}>Hapus</button>
+                            </div>
+                        ))}
+                    </div>
                     <div className="md:col-span-4">
                         <label className="block text-sm font-medium text-gray-700">
                             Keterangan
@@ -260,7 +299,9 @@ export default function Form({ doc, customers, departments, banks, methods, defa
                     <div className="space-y-1 text-right text-sm">
                         <div>Subtotal: <span className="font-medium">{rupiah(subtotal)}</span></div>
                         <div>Potongan faktur: <span className="font-medium">{rupiah(num(data.discount))}</span></div>
-                        <div>Total (perkiraan): <span className="text-base font-semibold">{rupiah(total)}</span></div>
+                        {deposit > 0 && <div>DP pesanan {data.order_number}: <span className="font-medium">-{rupiah(deposit)}</span></div>}
+                        {pointDiscount > 0 && <div>Potongan poin: <span className="font-medium">{rupiah(pointDiscount)}</span></div>}
+                        <div>{deposit > 0 ? 'Sisa dibayar (perkiraan)' : 'Total (perkiraan)'}: <span className="text-base font-semibold">{rupiah(total)}</span></div>
                     </div>
                 </section>
 

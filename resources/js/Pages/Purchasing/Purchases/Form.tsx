@@ -25,6 +25,9 @@ type Doc = {
     bank_id: string;
     due_days: string;
     supplier_invoice: string;
+    order_id?: string;
+    order_number?: string;
+    deposit?: string;
     discount: string;
     memo: string;
     lines: Line[];
@@ -222,6 +225,7 @@ export default function Form({ doc, suppliers, departments, banks, methods, defa
                     <div className="space-y-1 text-right text-sm">
                         <div>Subtotal: <span className="font-medium">{rupiah(subtotal)}</span></div>
                         <div>Potongan faktur: <span className="font-medium">{rupiah(num(data.discount))}</span></div>
+                        {num(data.deposit ?? '0') > 0 && data.order_id && <div>DP pesanan {data.order_number}: <span className="font-medium">-{rupiah(num(data.deposit ?? '0'))}</span></div>}
                         <div>Total (perkiraan): <span className="text-base font-semibold">{rupiah(total)}</span></div>
                     </div>
                 </section>

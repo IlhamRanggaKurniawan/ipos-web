@@ -5,6 +5,10 @@ namespace App\Domain\Sales\Http\Controllers;
 use App\Domain\Accounting\PaymentMethods;
 use App\Domain\Master\Models\Bank;
 use App\Domain\Master\Models\Customer;
+use App\Domain\Master\Models\CustomerGroup;
+use App\Domain\Master\Models\Salesperson;
+use App\Domain\Orders\Models\SaleOrder;
+use App\Domain\Sales\Models\CustomerPoint;
 use App\Domain\Master\Models\Department;
 use App\Domain\Master\Models\Item;
 use App\Domain\Master\Models\ItemUnit;
@@ -60,11 +64,11 @@ class SaleController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('sales.sale.create');
 
-        return $this->form(null);
+        return $this->form($request->filled('order') ? $this->fromOrder((int) $request->query('order')) : null);
     }
 
     public function edit(int $id): Response
@@ -105,7 +109,7 @@ class SaleController extends Controller
     /** Harga dan diskon bawaan sebuah baris (BR-02, BR-03); dipakai layar penjualan dan kasir. */
     public function quote(Request $request): JsonResponse
     {
-        abort_unless(Gate::any(['sales.sale.create', 'sales.sale.update', 'sales.pos.create']), 403);
+        abort_unless(Gate::any(['sales.sale.create', 'sales.sale.update', 'sales.pos.create', 'sales.sale_order.create', 'sales.sale_order.update']), 403);
 
         $data = $request->validate([
             'item_id' => ['required', TenantRule::exists('items')],
@@ -138,6 +142,11 @@ class SaleController extends Controller
             'lines.*.disc2' => ['nullable', 'numeric', 'between:0,100'],
             'lines.*.disc3' => ['nullable', 'numeric', 'between:0,100'],
             'lines.*.line_discount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
+            'salespeople' => ['nullable', 'array', 'max:4'],
+            'salespeople.*.salesperson_id' => ['nullable', TenantRule::exists('salespersons')],
+            'salespeople.*.share_pct' => ['nullable', 'numeric', 'between:0,100'],
+            'redeem_points' => ['nullable', 'integer', 'min:0', 'max:999999999'],
+            'order_id' => ['nullable', TenantRule::exists('sale_orders')],
             'payments' => ['nullable', 'array', 'max:10'],
             'payments.*.method' => ['required', Rule::in(PaymentMethods::keys())],
             'payments.*.bank_id' => ['nullable', TenantRule::exists('banks')],
@@ -149,7 +158,8 @@ class SaleController extends Controller
     {
         return Inertia::render('Sales/Sales/Form', [
             'doc' => $doc,
-            'customers' => Customer::query()->where('is_active', true)->orderBy('name')->limit(1000)->get(['id', 'code', 'name']),
+            'customers' => $this->customerOptions(),
+            'salespeople' => Salesperson::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
             'departments' => Department::query()->orderBy('code')->get(['id', 'code', 'name']),
             'banks' => Bank::query()->orderBy('name')->get(['id', 'name']),
             'methods' => PaymentMethods::options(),
@@ -159,9 +169,62 @@ class SaleController extends Controller
         ]);
     }
 
+    /** Pelanggan aktif beserta saldo poin dan nilai poin grupnya (untuk tukar poin, BR-10). */
+    private function customerOptions(): array
+    {
+        $balances = CustomerPoint::query()->selectRaw('customer_id, SUM(points) AS p')->groupBy('customer_id')->pluck('p', 'customer_id');
+        $groups = CustomerGroup::query()->get(['id', 'point_mode', 'point_value'])->keyBy('id');
+
+        return Customer::query()->where('is_active', true)->orderBy('name')->limit(1000)->get(['id', 'code', 'name', 'group_id'])
+            ->map(fn ($c) => [
+                'id' => $c->id, 'code' => $c->code, 'name' => $c->name,
+                'points' => (int) ($balances[$c->id] ?? 0),
+                'point_value' => ($g = $groups->get($c->group_id)) && $g->point_mode !== 'none' ? Decimal::trim($g->point_value) : '0',
+            ])->all();
+    }
+
+    /** Pesanan terbuka dijadikan draf faktur: harga dan diskon pesanan dibawa apa adanya (BR-09). */
+    private function fromOrder(int $orderId): array
+    {
+        $o = SaleOrder::query()->with(['lines', 'deposits'])->findOrFail($orderId);
+        abort_if($o->status !== 'open', 403, 'Pesanan sudah menjadi faktur.');
+
+        $doc = $this->orderDoc($o);
+        $doc['lines'] = $o->lines->map(fn ($l) => $this->lineData($l, $this->unitsFor($o->lines->pluck('item_id')->all())))->values()->all();
+
+        return $doc + ['payments' => [['method' => 'cash', 'bank_id' => '', 'amount' => '']]];
+    }
+
+    private function orderDoc(SaleOrder $o): array
+    {
+        return [
+            'date' => now()->toDateString(), 'customer_id' => (string) $o->customer_id, 'department_id' => (string) $o->department_id,
+            'due_days' => '', 'discount' => Decimal::trim($o->discount), 'memo' => $o->memo ?? '', 'salespeople' => [], 'redeem_points' => '',
+            'order_id' => (string) $o->id, 'order_number' => $o->number, 'deposit' => Decimal::trim($o->depositTotal()),
+        ];
+    }
+
+    private function unitsFor(array $itemIds)
+    {
+        return ItemUnit::query()->whereIn('item_id', $itemIds)->with('unit:id,name')->get()->groupBy('item_id');
+    }
+
+    private function lineData($l, $units): array
+    {
+        $item = Item::query()->find($l->item_id, ['id', 'code', 'name']);
+
+        return [
+            'item_id' => (string) $l->item_id, 'label' => $item->code.' - '.$item->name, 'unit_id' => (string) $l->unit_id,
+            'qty' => Decimal::trim($l->qty), 'price' => Decimal::trim($l->price), 'disc1' => Decimal::trim($l->disc1), 'disc2' => Decimal::trim($l->disc2),
+            'disc3' => Decimal::trim($l->disc3), 'line_discount' => Decimal::trim($l->line_discount),
+            'units' => $units->get($l->item_id, collect())->map(fn ($u) => ['unit_id' => $u->unit_id, 'name' => $u->unit->name])->values()->all(),
+        ];
+    }
+
     private function formData(Sale $s): array
     {
-        $s->load(['lines', 'payments']);
+        $s->load(['lines', 'payments', 'salespeople']);
+        $redeemed = abs((int) CustomerPoint::query()->where('sale_id', $s->id)->where('type', 'redeem')->sum('points'));
 
         $itemIds = $s->lines->pluck('item_id')->unique()->all();
         $items = Item::query()->whereIn('id', $itemIds)->get(['id', 'code', 'name'])->keyBy('id');
@@ -176,6 +239,11 @@ class SaleController extends Controller
             'due_days' => $s->due_date ? (string) (int) abs(round($s->date->diffInDays($s->due_date))) : '',
             'discount' => Decimal::trim($s->discount),
             'memo' => $s->memo ?? '',
+            'salespeople' => $s->salespeople->map(fn ($x) => ['salesperson_id' => (string) $x->salesperson_id, 'share_pct' => Decimal::trim($x->share_pct)])->values()->all(),
+            'redeem_points' => $redeemed > 0 ? (string) $redeemed : '',
+            'order_id' => $s->order_id ? (string) $s->order_id : '',
+            'order_number' => $s->order_id ? (string) SaleOrder::query()->whereKey($s->order_id)->value('number') : '',
+            'deposit' => Decimal::trim($s->deposit_applied),
             'lines' => $s->lines->map(fn ($l) => [
                 'item_id' => (string) $l->item_id,
                 'label' => $items[$l->item_id]->code.' - '.$items[$l->item_id]->name,
